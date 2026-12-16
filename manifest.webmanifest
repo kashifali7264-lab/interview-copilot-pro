@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Interview Co-Pilot Pro - ELV & QC Precision Edition",
+  "short_name": "Interview Pro",
+  "description": "Offline interview co-pilot for Fire Alarm, ELV, Instrumentation and QC engineers.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1114",
+  "theme_color": "#0b1114",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ],
+  "shortcuts": [
+    {"name": "Mock Interview", "url": "./?tab=mock", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Formula Vault", "url": "./?tab=vault", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

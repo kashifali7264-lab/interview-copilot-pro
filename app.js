@@ -1,0 +1,267 @@
+(function () {
+'use strict';
+var KB = window.KB, $ = function (s, r) { return (r || document).querySelector(s); };
+var KEY = 'icp.v1';
+var DEF = { lang: 'en', saved: [], weak: [], scores: [], notes: {} };
+var S = load();
+function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEF); } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Storage full or blocked'); } }
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 2000); }
+function vib(n) { if (navigator.vibrate) navigator.vibrate(n || 15); }
+
+/* ---------- language ---------- */
+function applyLang() {
+  document.body.classList.remove('lang-en', 'lang-ur', 'lang-both');
+  document.body.classList.add('lang-' + S.lang);
+  document.querySelectorAll('#langSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.lang === S.lang); });
+}
+$('#langSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.lang = b.dataset.lang; save(); applyLang(); vib(); });
+
+/* ---------- voice (Web Speech + cleaned mic stream) ---------- */
+var Voice = {
+  rec: null, stream: null, on: false,
+  supported: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+  async start(onText, onEnd) {
+    if (!this.supported) { toast('Voice input not supported in this browser. Use Chrome on Android.'); return false; }
+    try {
+      // Opening the mic with echoCancellation and noiseSuppression asks Chrome to apply those
+      // processing paths to the device, which the recognizer then shares on Android.
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) { toast('Microphone permission denied'); return false; }
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var r = this.rec = new R();
+    r.lang = 'en-US'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    var finalTxt = '';
+    r.onresult = function (ev) {
+      var interim = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        var t = ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) finalTxt += t + ' '; else interim += t;
+      }
+      onText((finalTxt + interim).trim());
+    };
+    r.onerror = function (ev) { if (ev.error !== 'no-speech' && ev.error !== 'aborted') toast('Voice: ' + ev.error); };
+    r.onend = function () { Voice.stop(); onEnd && onEnd(); };
+    this.on = true; r.start(); return true;
+  },
+  stop() {
+    this.on = false;
+    try { this.rec && this.rec.stop(); } catch (e) { }
+    if (this.stream) { this.stream.getTracks().forEach(function (t) { t.stop(); }); this.stream = null; }
+  }
+};
+function speak(text, lang) {
+  if (!('speechSynthesis' in window)) return toast('Speech output not supported');
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(text); u.lang = lang || 'en-US'; u.rate = .95; speechSynthesis.speak(u);
+}
+function micBtn(inputId, extra) {
+  return '<button class="btn mic" data-mic="' + inputId + '" aria-label="Voice input">🎙</button>';
+}
+function wireMics(root) {
+  root.querySelectorAll('[data-mic]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      var inp = document.getElementById(b.dataset.mic);
+      if (Voice.on) { Voice.stop(); b.classList.remove('live'); return; }
+      var base = inp.value ? inp.value + ' ' : '';
+      var ok = await Voice.start(function (t) { inp.value = base + t; inp.dispatchEvent(new Event('input')); }, function () { b.classList.remove('live'); });
+      if (ok) { b.classList.add('live'); vib(); }
+    });
+  });
+}
+
+/* ---------- co-pilot ---------- */
+var cats = ['All'].concat(Array.from(new Set(KB.topics.map(function (t) { return t.cat; }))));
+var state = { cat: 'All', q: '' };
+function score(t, q) {
+  var words = q.toLowerCase().split(/[^a-z0-9\-]+/).filter(function (w) { return w.length > 1; });
+  if (!words.length) return 1;
+  var hay = (t.q + ' ' + t.tags + ' ' + t.quick.join(' ')).toLowerCase(), s = 0;
+  words.forEach(function (w) { if (t.tags.indexOf(w) > -1) s += 3; else if (hay.indexOf(w) > -1) s += 1; });
+  return s;
+}
+function topicCard(t, open) {
+  var saved = S.saved.indexOf(t.id) > -1, weak = S.weak.indexOf(t.id) > -1;
+  return '<article class="card hl" data-id="' + t.id + '"><span class="tag">' + esc(t.cat) + '</span><h3 class="qen">' + esc(t.q) + '</h3>' +
+    '<div class="quick"><div class="lbl">QUICK-SPEAK · about 15 seconds</div><ul>' + t.quick.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></div>' +
+    '<div class="ur">' + esc(t.ur) + '</div>' +
+    '<div class="deep' + (open ? ' open' : '') + '"><div class="tag">Deep technical explanation</div><p>' + esc(t.deep) + '</p></div>' +
+    '<div class="row wrap"><button class="btn sm" data-act="deep">' + (open ? 'Hide' : 'Deep dive') + '</button>' +
+    '<button class="btn sm" data-act="speak">🔊 Speak</button>' +
+    '<button class="btn sm' + (saved ? ' pri' : '') + '" data-act="save">' + (saved ? '★ Saved' : '☆ Save') + '</button>' +
+    '<button class="btn sm' + (weak ? ' am' : '') + '" data-act="weak">' + (weak ? '⚑ Weak area' : '⚐ Mark weak') + '</button></div></article>';
+}
+function renderCopilot() {
+  var list = KB.topics.filter(function (t) { return state.cat === 'All' || t.cat === state.cat; })
+    .map(function (t) { return { t: t, s: score(t, state.q) }; }).filter(function (x) { return x.s > 0; })
+    .sort(function (a, b) { return b.s - a.s; });
+  $('#view').innerHTML = '<h2>Live Co-Pilot</h2>' +
+    '<div class="row"><input id="q" type="text" placeholder="Type or speak the interviewer\'s question…" value="' + esc(state.q) + '" autocomplete="off" enterkeyhint="search">' + micBtn('q') + '</div>' +
+    '<div class="chips">' + cats.map(function (c) { return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+    '<div id="res">' + (list.length ? list.map(function (x, i) { return topicCard(x.t, false); }).join('') :
+      '<div class="empty">No match. Try words like EOL, megger, NFPA, loop check, PLC, ITP.</div>') + '</div>';
+  var q = $('#q');
+  q.addEventListener('input', function () { state.q = q.value; clearTimeout(renderCopilot.t); renderCopilot.t = setTimeout(function () { var p = q.selectionStart; renderCopilot(); var n = $('#q'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) { } }, 350); });
+  wireMics($('#view'));
+}
+document.addEventListener('click', function (e) {
+  var c = e.target.closest('[data-cat]');
+  if (c) { state.cat = c.dataset.cat; renderCopilot(); return; }
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var card = b.closest('[data-id]'); if (!card) return;
+  var t = KB.topics.find(function (x) { return x.id === card.dataset.id; });
+  var act = b.dataset.act;
+  if (act === 'deep') { var d = card.querySelector('.deep'); d.classList.toggle('open'); b.textContent = d.classList.contains('open') ? 'Hide' : 'Deep dive'; }
+  if (act === 'speak') speak(t.quick.join('. '));
+  if (act === 'save' || act === 'weak') {
+    var k = act === 'save' ? 'saved' : 'weak', i = S[k].indexOf(t.id);
+    if (i > -1) S[k].splice(i, 1); else S[k].push(t.id);
+    save(); vib(); toast(i > -1 ? 'Removed' : (act === 'save' ? 'Saved' : 'Marked weak'));
+    card.outerHTML = topicCard(t, card.querySelector('.deep').classList.contains('open'));
+  }
+});
+
+/* ---------- mock interview ---------- */
+var roles = Object.keys(KB.roles);
+var M = null, TICK = null;
+function renderMockHome() {
+  clearInterval(TICK); M = null;
+  var hist = S.scores.slice(-5).reverse();
+  $('#view').innerHTML = '<h2>Mock Interview Simulator</h2>' +
+    '<div class="card"><label class="mut" for="role">Role</label><select id="role">' + roles.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select>' +
+    '<p class="mut">Drill: 4 technical questions + 1 STAR behavioral + 1 Gulf recruiter question. 90 seconds each. Answer out loud or type.</p>' +
+    '<button class="btn pri w100" id="go">Start interview</button></div>' +
+    '<h3>Recent scores</h3>' + (hist.length ? hist.map(function (h) { return '<div class="card row"><div class="grow"><b>' + esc(h.role) + '</b><div class="mut">' + new Date(h.at).toLocaleString() + '</div></div><div class="score ' + cls(h.avg) + '">' + h.avg.toFixed(1) + '</div></div>'; }).join('') : '<div class="empty">No sessions yet.</div>');
+  $('#go').addEventListener('click', function () { startMock($('#role').value); });
+}
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function startMock(role) {
+  var r = KB.roles[role], tech = shuffle(r.q).slice(0, 4).map(function (x) { return Object.assign({ type: 'Technical' }, x); });
+  var st = shuffle(KB.star)[0], gcc = KB.gccQ[Math.floor(Math.random() * KB.gccQ.length)];
+  var qs = tech.concat([Object.assign({ type: 'STAR behavioral', star: true, model: 'Use STAR: Situation (context), Task (your responsibility), Action (what YOU did, with numbers and standards), Result (measurable outcome and lesson).', follow: 'What would you do differently next time?' }, st),
+    { type: 'GCC recruiter', t: gcc, kw: ['available', 'notice', 'salary', 'iqama', 'experience', 'saudi', 'visa', 'package', 'transfer'], model: 'Be direct and honest: availability date, notice period, current package, expectation range, and Iqama or visa status.', follow: 'Can you provide references from your previous Gulf employers?' }]);
+  M = { role: role, qs: qs, i: 0, res: [] };
+  showQ();
+}
+function showQ() {
+  var q = M.qs[M.i], left = 90;
+  $('#view').innerHTML = '<div class="row"><span class="pill">' + esc(M.role) + '</span><span class="pill">' + (M.i + 1) + ' / ' + M.qs.length + '</span><span class="pill">' + esc(q.type) + '</span><span class="grow"></span><span class="timer" id="tm">1:30</span></div>' +
+    '<div class="bar"><div id="pb"></div></div>' +
+    '<div class="card hl"><h3>' + esc(q.t) + '</h3></div>' +
+    '<div class="row"><div class="grow mut">Speak or type your answer</div>' + micBtn('ans') + '</div>' +
+    '<textarea id="ans" placeholder="Your answer… include standards, values, steps and a result." autocomplete="off"></textarea>' +
+    '<div class="row mt10"><button class="btn grow" id="skip">Skip</button><button class="btn pri grow" id="sub">Submit answer</button></div>';
+  wireMics($('#view'));
+  clearInterval(TICK);
+  TICK = setInterval(function () {
+    left--; var tm = $('#tm'); if (!tm) return clearInterval(TICK);
+    tm.textContent = Math.floor(Math.max(left, 0) / 60) + ':' + String(Math.max(left, 0) % 60).padStart(2, '0');
+    tm.classList.toggle('low', left <= 15); $('#pb').style.width = ((90 - left) / 90 * 100) + '%';
+    if (left <= 0) { clearInterval(TICK); toast('Time up'); submit(); }
+  }, 1000);
+  $('#sub').addEventListener('click', submit); $('#skip').addEventListener('click', function () { $('#ans').value = ''; submit(); });
+}
+function grade(q, ans) {
+  var a = ans.toLowerCase(), words = a.split(/\s+/).filter(Boolean), n = words.length;
+  var hit = q.kw.filter(function (k) { return a.indexOf(k) > -1; }), miss = q.kw.filter(function (k) { return a.indexOf(k) < 0; });
+  var cov = q.kw.length ? hit.length / q.kw.length : 0;
+  var lenScore = n < 15 ? n / 15 : n <= 160 ? 1 : Math.max(.6, 1 - (n - 160) / 300);
+  var spec = Math.min(1, ((a.match(/\d+(\.\d+)?/g) || []).length + (a.match(/nfpa|iec|isa|sbc|saes|sat|saic|itp|ncr|megger|mohm|ohm|vdc|ma\b/g) || []).length) / 4);
+  var struct = 0;
+  if (q.star) { ['situation', 'task', 'action', 'result'].forEach(function (k) { if (a.indexOf(k) > -1) struct += .25; }); if (/\b(then|first|after|so that|because|resulted|as a result)\b/.test(a)) struct = Math.min(1, struct + .25); }
+  else struct = /\b(first|then|next|finally|because|so that|therefore)\b/.test(a) ? 1 : .5;
+  var s = n === 0 ? 0 : (cov * .5 + lenScore * .15 + spec * .15 + struct * .2) * 10;
+  var tips = [];
+  if (n === 0) tips.push('No answer given. Even a short structured answer scores far better than silence.');
+  else {
+    if (n < 25) tips.push('Too short. Aim for 40 to 120 words: lead with the answer, then 2 or 3 supporting points.');
+    if (n > 170) tips.push('Too long. Trim to the headline plus the 3 best points. Recruiters stop listening after about 90 seconds.');
+    if (miss.length) tips.push('Work in these key ideas: ' + miss.slice(0, 4).join(', ') + '.');
+    if (spec < .5) tips.push('Add numbers, units or standards (for example 500 VDC, 1 MOhm, NFPA 72, SAIC) to sound field-proven.');
+    if (q.star && struct < .75) tips.push('Use explicit STAR: Situation, Task, Action, Result. Finish with a measurable result.');
+    if (!q.star && struct < 1) tips.push('Structure it: first, then, finally. A clear order shows organised thinking.');
+    if (!/\b(i |my )/.test(a)) tips.push('Say what YOU did (I tested, I raised, I verified), not only what the team did.');
+  }
+  if (!tips.length) tips.push('Strong answer. Practise delivering it in under 90 seconds without notes.');
+  return { s: Math.max(0, Math.min(10, s)), hit: hit, miss: miss, tips: tips, n: n };
+}
+function cls(s) { return s >= 7 ? 'good' : s >= 4 ? 'mid' : 'bad'; }
+function submit() {
+  clearInterval(TICK); if (Voice.on) Voice.stop();
+  var q = M.qs[M.i], ans = ($('#ans') || { value: '' }).value.trim(), g = grade(q, ans);
+  M.res.push({ q: q.t, ans: ans, g: g });
+  $('#view').innerHTML = '<div class="card"><div class="row"><div class="score ' + cls(g.s) + '">' + g.s.toFixed(1) + '<span class="mut sub"> / 10</span></div><div class="grow mut">' + g.n + ' words</div></div>' +
+    '<div>' + g.hit.map(function (k) { return '<span class="pill hit">✓ ' + esc(k) + '</span>'; }).join('') + g.miss.map(function (k) { return '<span class="pill miss">✗ ' + esc(k) + '</span>'; }).join('') + '</div></div>' +
+    '<div class="card"><span class="tag">Improvement tips</span><ul>' + g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
+    '<div class="card"><span class="tag">Model answer</span><p>' + esc(q.model) + '</p></div>' +
+    '<div class="card hl"><span class="tag">Recruiter follow-up</span><p><b>' + esc(q.follow) + '</b></p></div>' +
+    '<div class="row"><button class="btn grow" id="wk">⚑ Mark weak</button><button class="btn pri grow" id="nx">' + (M.i + 1 < M.qs.length ? 'Next question' : 'Finish') + '</button></div>';
+  $('#wk').addEventListener('click', function () { var k = q.t; if (S.weak.indexOf(k) < 0) S.weak.push(k); save(); toast('Marked weak'); vib(); });
+  $('#nx').addEventListener('click', function () { M.i++; if (M.i < M.qs.length) showQ(); else finish(); });
+}
+function finish() {
+  var avg = M.res.reduce(function (a, r) { return a + r.g.s; }, 0) / M.res.length;
+  S.scores.push({ role: M.role, avg: avg, at: Date.now(), detail: M.res.map(function (r) { return { q: r.q, s: +r.g.s.toFixed(1) }; }) }); save();
+  var weakest = M.res.slice().sort(function (a, b) { return a.g.s - b.g.s; })[0];
+  $('#view').innerHTML = '<div class="card hl center"><div class="mut">Overall · ' + esc(M.role) + '</div><div class="big ' + cls(avg) + '">' + avg.toFixed(1) + '</div><div class="mut">' + (avg >= 7 ? 'Interview ready. Keep sharpening.' : avg >= 4 ? 'Good base. Drill the weak points.' : 'Needs work. Study the Co-Pilot answers and retry.') + '</div></div>' +
+    M.res.map(function (r, i) { return '<div class="card row"><div class="grow">' + (i + 1) + '. ' + esc(r.q) + '</div><b class="' + cls(r.g.s) + '">' + r.g.s.toFixed(1) + '</b></div>'; }).join('') +
+    '<div class="card"><span class="tag">Weakest answer</span><p>' + esc(weakest.q) + '</p></div>' +
+    '<div class="row"><button class="btn grow" id="again">Try again</button><button class="btn pri grow" id="home">Done</button></div>';
+  $('#again').addEventListener('click', function () { startMock(M.role); }); $('#home').addEventListener('click', renderMockHome);
+}
+
+/* ---------- vault ---------- */
+function renderVault() {
+  $('#view').innerHTML = '<h2>Field Cheat-Sheet &amp; Formula Vault</h2><p class="mut">Works offline. Values are typical; the project spec always rules.</p>' +
+    '<div class="card"><span class="tag">Quick calculators</span>' +
+    '<div class="row"><input id="c1" type="text" inputmode="decimal" placeholder="mA reading (4-20)"><button class="btn sm" id="b1">% of range</button></div><div id="o1" class="mut"></div><hr>' +
+    '<div class="row"><input id="c2" type="text" inputmode="decimal" placeholder="Length m"><input id="c3" type="text" inputmode="decimal" placeholder="mm2 (1.5)"><button class="btn sm" id="b2">Loop Ω</button></div><div id="o2" class="mut"></div></div>' +
+    KB.vault.map(function (v) { return '<details class="card" id="' + v.id + '"><summary>' + esc(v.title) + '</summary><ul>' + v.body.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></details>'; }).join('');
+  $('#b1').addEventListener('click', function () { var m = parseFloat($('#c1').value); $('#o1').textContent = isNaN(m) ? 'Enter mA' : ((m - 4) / 16 * 100).toFixed(1) + ' % of range' + (m < 3.6 || m > 21 ? ' · NE43 fault range' : ''); });
+  $('#b2').addEventListener('click', function () { var L = parseFloat($('#c2').value), A = parseFloat($('#c3').value), R = { 1: 18.1, 1.5: 12.1, 2.5: 7.41, 4: 4.61 }[A]; $('#o2').textContent = isNaN(L) || !R ? 'Use 1, 1.5, 2.5 or 4 mm2' : (2 * L / 1000 * R).toFixed(2) + ' Ω loop (go + return) at 20 °C'; });
+}
+
+/* ---------- saved / data ---------- */
+function renderSaved() {
+  var sv = KB.topics.filter(function (t) { return S.saved.indexOf(t.id) > -1; }), wk = KB.topics.filter(function (t) { return S.weak.indexOf(t.id) > -1; });
+  var extra = S.weak.filter(function (x) { return !KB.topics.some(function (t) { return t.id === x; }); });
+  $('#view').innerHTML = '<h2>Saved &amp; Progress</h2>' +
+    '<div class="card"><div class="row"><div class="grow"><b>' + S.scores.length + '</b> mock sessions<div class="mut">Best ' + (S.scores.length ? Math.max.apply(null, S.scores.map(function (s) { return s.avg; })).toFixed(1) : '-') + ' · Last ' + (S.scores.length ? S.scores[S.scores.length - 1].avg.toFixed(1) : '-') + '</div></div></div></div>' +
+    '<div class="card"><span class="tag">Backup</span><div class="row wrap"><button class="btn sm pri" id="exp">⬇ Export JSON</button><label class="btn sm lbl" for="imp">⬆ Import JSON</label><input id="imp" type="file" accept="application/json,.json" hidden><button class="btn sm red" id="clr">Clear all</button></div></div>' +
+    '<h3>⚑ Weak areas</h3>' + (wk.length || extra.length ? wk.map(function (t) { return topicCard(t, false); }).join('') + extra.map(function (e) { return '<div class="card">' + esc(e) + '</div>'; }).join('') : '<div class="empty">Mark weak topics in Co-Pilot or after a mock answer.</div>') +
+    '<h3>★ Saved Q&amp;As</h3>' + (sv.length ? sv.map(function (t) { return topicCard(t, false); }).join('') : '<div class="empty">Nothing saved yet.</div>');
+  $('#exp').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify({ app: 'interview-copilot-pro', v: 1, exportedAt: new Date().toISOString(), data: S }, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'interview-copilot-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000); toast('Exported');
+  });
+  $('#imp').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return; var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var j = JSON.parse(fr.result), d = j.data || j;
+        if (!d || typeof d !== 'object') throw 0;
+        S = Object.assign({}, DEF, { lang: ['en', 'ur', 'both'].indexOf(d.lang) > -1 ? d.lang : S.lang, saved: Array.isArray(d.saved) ? d.saved.filter(function (x) { return typeof x === 'string'; }) : [], weak: Array.isArray(d.weak) ? d.weak.filter(function (x) { return typeof x === 'string'; }) : [], scores: Array.isArray(d.scores) ? d.scores.filter(function (x) { return x && typeof x.avg === 'number'; }) : [] });
+        save(); applyLang(); toast('Imported'); renderSaved();
+      } catch (x) { toast('Invalid backup file'); }
+    }; fr.readAsText(f);
+  });
+  $('#clr').addEventListener('click', function () { if (this.dataset.s) { S = Object.assign({}, DEF); save(); applyLang(); renderSaved(); toast('Cleared'); } else { this.dataset.s = 1; this.textContent = 'Tap again to confirm'; } });
+}
+
+/* ---------- tabs ---------- */
+var tab = 'copilot';
+function show(t) {
+  tab = t; if (Voice.on) Voice.stop(); clearInterval(TICK);
+  document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+  ({ copilot: renderCopilot, mock: renderMockHome, vault: renderVault, saved: renderSaved })[t]();
+  window.scrollTo(0, 0);
+}
+$('#tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { show(b.dataset.tab); vib(); } });
+applyLang();
+var p = new URLSearchParams(location.search).get('tab');
+show(['copilot', 'mock', 'vault', 'saved'].indexOf(p) > -1 ? p : 'copilot');
+
+/* ---------- PWA ---------- */
+if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+})();

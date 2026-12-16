@@ -1,0 +1,48 @@
+name: Deploy PWA to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Validate PWA files
+        run: |
+          node --check app.js && node --check sw.js && node --check data.js
+          node -e "
+          const m=JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'));
+          if(m.display!=='standalone')throw 'display';
+          if(!m.theme_color||!m.start_url)throw 'manifest';
+          const sizes=m.icons.map(i=>i.sizes);
+          for(const s of ['192x192','512x512'])if(!sizes.includes(s))throw 'icon '+s;
+          for(const i of m.icons)if(!require('fs').existsSync(i.src))throw 'missing '+i.src;
+          console.log('manifest ok');"
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Stage site
+        run: |
+          mkdir _site
+          cp -r index.html styles.css app.js data.js sw.js manifest.webmanifest icons _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: d
+        uses: actions/deploy-pages@v4
