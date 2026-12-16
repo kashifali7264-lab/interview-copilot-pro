@@ -17,6 +17,7 @@
     {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
   ],
   "shortcuts": [
+    {"name": "Call Mode Ready", "short_name": "Call Mode", "description": "Open the silent live-call teleprompter with the screen kept awake", "url": "./?tab=live&ready=1", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
     {"name": "Mock Interview", "url": "./?tab=mock", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
     {"name": "Formula Vault", "url": "./?tab=vault", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
   ]
