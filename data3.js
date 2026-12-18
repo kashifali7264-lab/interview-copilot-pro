@@ -5,6 +5,25 @@
 var K = window.KB;
 function T(id, cat, tags, q, quick, deep, ur) { return { id: id, cat: cat, tags: tags, q: q, quick: quick, deep: deep, ur: ur }; }
 
+
+/* ===== Candidate-supplied site examples (his own words, 2026-12-18) with Urdu ===== */
+K.cvDefaults = {
+  ex1: "I executed IR (insulation resistance) and loop continuity checks after disconnecting the addressable panels and devices, verified the EOL resistors, and supported 100% Cause & Effect matrix testing (HVAC shutdown, damper closure, access release and FACP signalling).",
+  ex2: "During MIR checks I caught unapproved material substitutions by cross-checking model and serial numbers against Code A/B approved MARs, so the wrong material was never installed.",
+  ex3: "I supervised Cat6/Cat6A and fibre routing within 40% tray and conduit fill ratios, verified heat-shrink and wrap labelling against red-line as-built drawings, and coordinated MEP clash resolution with the HVAC and firefighting teams.",
+  ex4: "I enforce WIR / MAR / MIR discipline: ITP Hold Points before ceiling and trench closure, and field NCRs closed with photo-verified RCA / CAPA.",
+  ex5: "I assisted in PoE power budget checks, VLAN isolation verification, and fail-safe egress door release testing tied to the fire alarm panel.",
+  sce: "SCE accreditation is pending (verification in progress) for my B.Tech Electronics Engineering from Indus University."
+};
+K.cvUr = {
+  ex1: "ایڈریسیبل پینل اور ڈیوائسز الگ کر کے IR اور loop continuity چیک کیے، EOL ریزسٹر کی تصدیق کی اور 100 فیصد Cause & Effect ٹیسٹ (HVAC shutdown، damper closure، access release اور FACP signalling) میں معاونت کی۔",
+  ex2: "MIR کے دوران ماڈل اور سیریل نمبر کو منظور شدہ Code A/B MAR سے ملا کر غیر منظور شدہ متبادل مٹیریل پکڑا تاکہ غلط مال انسٹال نہ ہو۔",
+  ex3: "Cat6/Cat6A اور fibre کی routing کی نگرانی 40 فیصد tray/conduit fill کے اندر کی، heat-shrink اور wrap لیبل کو red-line as-built ڈرائنگ سے ملایا اور HVAC اور firefighting ٹیموں کے ساتھ MEP clash حل کیا۔",
+  ex4: "WIR / MAR / MIR کی پابندی: چھت اور trench بند کرنے سے پہلے ITP Hold Points نافذ کیے اور فیلڈ NCR کو تصویری ثبوت کے ساتھ RCA / CAPA کر کے بند کیا۔",
+  ex5: "PoE power budget، VLAN isolation اور فائر الارم پینل سے منسلک fail-safe egress door release ٹیسٹ میں معاونت کی۔",
+  sce: "میری SCE رکنیت کی تصدیق زیر عمل ہے (B.Tech Electronics Engineering، Indus University)۔"
+};
+
 K.profile = {
   name: "Kashif Ali Shah", base: "Rabigh, KSA", avail: "Immediate, transferable Iqama",
   edu: ["B.Tech Electronics Engineering, 2015-2019", "DAE Instrumentation, 2010-2013"],
@@ -203,8 +222,8 @@ T("sub-handover", "Submittals", "as built o&m handover dossier cad rack elevatio
 T("cv-pitch", "CV", "tell me about yourself introduction background pitch profile cv kashif",
  "Tell me about yourself (2-minute pitch).",
  ["I am Kashif Ali Shah, based in Rabigh, KSA. B.Tech Electronics Engineering (2019) and DAE Instrumentation (2013).",
-  "Currently QC Inspector (Low Current) at Red Sea Steel Industries since Jan 2024: [[ex1]]",
-  "Before that, Junior Site Engineer (ELV) with MOBCO on the KAUST Hotel project, Jan 2021 to Dec 2023: [[ex3]]",
+  "Currently QC Inspector (Low Current) at Red Sea Steel Industries since Jan 2024: [[ex1]] [[ex4]]",
+  "Before that, Junior Site Engineer (ELV) with MOBCO on the KAUST Hotel project, Jan 2021 to Dec 2023: [[ex3]] [[ex5]]",
   "Core skills: Fire Alarm, IP CCTV, Access Control, PA/Voice Evacuation, Cat6/6A and fibre, NCR, WIR/MIR, Method Statements, IR and loop testing.",
   "Languages: English, Arabic, Urdu, Pashto. Available immediately, Iqama transferable."],
  "Structure: who you are, current role (what you inspect and approve), previous site engineering role (what you built and tested), core skills in one line, then your result: [[ex2]]. Finish with availability and one question about the role. Say only what is true, and keep it under two minutes.",
@@ -227,7 +246,7 @@ T("cv-why-leave", "CV", "when can you join start joining available notice why le
  "موجودہ تجربے کا شکریہ، اور اب زیادہ بڑے یا مخصوص C4 / low-current QC اسکوپ کی تلاش ہے۔ فوراً دستیاب ہوں اور Iqama transferable ہے۔ کھلے معائنوں کا درست ہینڈ اوور کروں گا۔ تنخواہ کے لیے رینج دیں اور پیکیج کی تفصیل مانگیں۔"),
 T("cv-elv-hands", "CV", "hands on elv experience kaust hotel mobco fire alarm cctv access control pa cabling site engineer",
  "What hands-on ELV experience do you have from the KAUST Hotel project?",
- ["Systems I worked on as Junior Site Engineer (ELV) at MOBCO: [[ex3]]",
+ ["What I did at MOBCO / KAUST Hotel: [[ex3]] [[ex5]]",
   "Tools and tests I performed: IR and loop testing, termination checks, fire alarm programming (basic), as-built marking.",
   "Skills from my profile: Fire Alarm, IP CCTV, Access Control, PA/Voice Evacuation, Cat6/Cat6A and fibre.",
   "Be exact about what you did yourself versus what you supervised."],
@@ -239,7 +258,7 @@ T("cv-ncr-refuse", "CV", "contractor refuses ncr disagree dispute escalate evide
   "Offer a joint review on site. Allow a written response within the contract period.",
   "If still disputed, escalate to the QA/QC manager and the client or consultant for a ruling.",
   "Do not close the NCR or release the hold point until resolved with evidence."],
- "The NCR is about the work, not the person. Quote the clause and evidence. If the contractor shows an approved deviation or I misread the spec, I withdraw it and record why. If the evidence is clear, it stays open and I escalate through the chain in the PQP, documenting every step. I never sign off to keep the peace.",
+ "The NCR is about the work, not the person. Quote the clause and evidence. If the contractor shows an approved deviation or I misread the spec, I withdraw it and record why. If the evidence is clear, it stays open and I escalate through the chain in the PQP, documenting every step. I never sign off to keep the peace. Example of my discipline: [[ex4]]",
  "پرسکون اور حقائق پر قائم رہیں: شق، ڈرائنگ، ریڈنگ اور تصویر دکھائیں۔ مشترکہ جائزہ پیش کریں اور تحریری جواب کا موقع دیں۔ اختلاف رہے تو QA/QC مینیجر اور کلائنٹ کو escalate کریں۔ تنازعہ حل ہونے تک NCR بند نہ کریں۔"),
 T("cv-wir-rejected", "CV", "client rejects wir inspection request rejected rework resubmit comments",
  "What if the client rejects your WIR?",
