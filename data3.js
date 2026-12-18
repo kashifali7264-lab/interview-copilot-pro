@@ -13,6 +13,8 @@ K.cvDefaults = {
   ex3: "I supervised Cat6/Cat6A and fibre routing within 40% tray and conduit fill ratios, verified heat-shrink and wrap labelling against red-line as-built drawings, and coordinated MEP clash resolution with the HVAC and firefighting teams.",
   ex4: "I enforce WIR / MAR / MIR discipline: ITP Hold Points before ceiling and trench closure, and field NCRs closed with photo-verified RCA / CAPA.",
   ex5: "I assisted in PoE power budget checks, VLAN isolation verification, and fail-safe egress door release testing tied to the fire alarm panel.",
+  systems: "Systems and tools in my C4 / ELV / QC scope: fire alarm panels such as Honeywell / Notifier / Simplex; IP CCTV and VMS such as Hikvision / Axis / Milestone; structured cabling such as CommScope / Panduit; test instruments including the Fluke Versiv Cat6A tester, Megger insulation tester, OTDR / OLTS and multimeter; document control on Aconex / Procore; drawings in AutoCAD.",
+  gap: "After completing my Diploma in Instrumentation & Process Control (2010-2013), I spent the next period building hands-on technical foundation and work exposure, and preparing for admission, before enrolling in B.Tech Electronics at Indus University (2015-2019), which I completed in 2019. That practical background is why my degree studies connected directly to site work.",
   sce: "SCE accreditation is pending (verification in progress) for my B.Tech Electronics Engineering from Indus University."
 };
 K.cvUr = {
@@ -21,6 +23,8 @@ K.cvUr = {
   ex3: "Cat6/Cat6A اور fibre کی routing کی نگرانی 40 فیصد tray/conduit fill کے اندر کی، heat-shrink اور wrap لیبل کو red-line as-built ڈرائنگ سے ملایا اور HVAC اور firefighting ٹیموں کے ساتھ MEP clash حل کیا۔",
   ex4: "WIR / MAR / MIR کی پابندی: چھت اور trench بند کرنے سے پہلے ITP Hold Points نافذ کیے اور فیلڈ NCR کو تصویری ثبوت کے ساتھ RCA / CAPA کر کے بند کیا۔",
   ex5: "PoE power budget، VLAN isolation اور فائر الارم پینل سے منسلک fail-safe egress door release ٹیسٹ میں معاونت کی۔",
+  systems: "میرے C4 / ELV / QC دائرے کے سسٹمز اور ٹولز: Honeywell / Notifier / Simplex جیسے فائر الارم پینل، Hikvision / Axis / Milestone جیسے IP CCTV اور VMS، CommScope / Panduit جیسی structured cabling، ٹیسٹ آلات میں Fluke Versiv Cat6A ٹیسٹر، Megger انسولیشن ٹیسٹر، OTDR / OLTS اور ملٹی میٹر، ڈاکومنٹ کنٹرول Aconex / Procore اور ڈرائنگ AutoCAD۔",
+  gap: "انسٹرومنٹیشن اور پروسیس کنٹرول ڈپلومہ (2010-2013) کے بعد میں نے عملی تکنیکی بنیاد اور کام کے تجربے پر توجہ دی اور داخلے کی تیاری کی، پھر 2015 میں Indus University میں B.Tech Electronics شروع کی جو 2019 میں مکمل کی۔ اسی عملی پس منظر کی وجہ سے ڈگری کی پڑھائی سائٹ کے کام سے براہ راست جڑی رہی۔",
   sce: "میری SCE رکنیت کی تصدیق زیر عمل ہے (B.Tech Electronics Engineering، Indus University)۔"
 };
 
@@ -352,4 +356,19 @@ K.roles["CV Defense (Profile-aligned)"] = { icon: "C", q: [
  {t:"Which ELV tasks did you personally carry out at the KAUST Hotel project?", kw:["tested","installed","terminated","programmed","as-built","fire alarm","cctv","cabling","supervised","honest"], model:"State exactly what I did myself, such as IR and loop testing, terminations, programming and as-built marking, and what I only supervised. [[ex3]]", follow:"What was the hardest problem you solved there?"},
  {t:"When can you join and what are your salary expectations?", kw:["immediate","iqama","transfer","notice","range","package","allowance","ticket","medical","probation"], model:"Immediate availability with a transferable Iqama. Give a salary range, ask for the package break-up (basic, housing, transport), annual ticket, medical and end-of-service, and confirm probation terms.", follow:"Can you start next week?"}
 ]};
+
+K.vaultUr = {
+  "v-ir": "Megger کی ٹیسٹ وولٹیج: 24 V ELV سرکٹ کے لیے 500 V DC۔ عام قبولیت 1 MOhm یا اس سے زیادہ، مگر پروجیکٹ اسپیک حتمی ہے۔ ٹیسٹ سے پہلے الیکٹرانکس الگ کریں اور بعد میں کیبل discharge کریں۔",
+  "v-res": "کاپر کیبل کی ریزسٹنس (20 °C): 1.5 mm² تقریباً 12.1 Ohm/km فی کنڈکٹر، 2.5 mm² تقریباً 7.41 Ohm/km۔ لوپ ریزسٹنس برابر 2 ضرب لمبائی (km) ضرب Ohm/km۔",
+  "v-420": "4-20 mA: فیصد برابر (mA منفی 4) تقسیم 16 ضرب 100۔ 4 mA صفر فیصد، 12 mA پچاس فیصد اور 20 mA سو فیصد ہے۔ 3.6 mA سے کم یا 21 mA سے زیادہ NE43 کے مطابق خرابی ہے۔",
+  "v-wire": "کنونشنل زون میں ڈیٹیکٹر parallel لگتے ہیں اور EOL آخری ڈیوائس پر۔ ریورس پولیرٹی سپروژن میں ہر بیس میں diode ہوتا ہے۔ EOL کبھی پینل پر نہ لگائیں۔",
+  "v-loop": "ایڈریسیبل لوپ میں Class A واپس پینل تک آتی ہے اور Class B ایک طرفہ ہے۔ آئسولیٹر ہر برانچ اور سیکشن میں لگائیں، شیلڈ صرف پینل کی طرف earth کریں اور ہر ڈیوائس کا ایڈریس منفرد ہو۔",
+  "v-fault": "فالٹ تلاش کا طریقہ: پہلے پینل لاگ دیکھیں، پھر سرکٹ کو درمیان سے تقسیم کریں۔ Open سرکٹ میں EOL اور terminals، earth fault میں megger اور جنکشن باکس کا پانی، دوبارہ الارم میں گرد، بھاپ اور sensitivity دیکھیں۔",
+  "v-bat": "بیٹری Ah برابر (standby کرنٹ ضرب 24 گھنٹے جمع الارم کرنٹ ضرب 0.083 گھنٹے) ضرب 1.25۔ اگلا معیاری سائز چنیں اور چارجر کی گنجائش بھی چیک کریں۔",
+  "v-cal": "کیلیبریشن 0، 25، 50، 75 اور 100 فیصد پر اوپر اور نیچے کریں، as-found اور as-left ریکارڈ کریں۔ معیاری آلہ یونٹ سے کم از کم چار گنا زیادہ درست اور traceable ہو۔",
+  "v-saudi": "SBC 801 فائر کوڈ اور SBC 401 الیکٹریکل، سول ڈیفنس منظوری۔ آرامکو میں SAES، SAEP، SATIP اور SAIC۔ ڈوزیئر میں MIR، RFI، ITP، ٹیسٹ شیٹس، کیلیبریشن سرٹیفیکیٹ، as-built اور NCR کی بندش شامل ہوتی ہے۔",
+  "v-sal": "تنخواہ کی بات چیت: پیکیج کی تفصیل (basic، housing، transport)، سالانہ ٹکٹ، میڈیکل اور end-of-service پوچھیں۔ رینج بتائیں، counter-offer شائستگی سے دیں اور کنٹریکٹ مدت، probation، notice اور Iqama transfer لکھوا لیں۔ رقم صرف اندازہ ہے، مارکیٹ ڈیٹا چیک کریں۔",
+  "v-subm": "ترتیب: MAR، Shop Drawing، MS/ITP، PQ/CAL، MIR، WIR، SOR/NCR/Punch List، T&C ڈوزیئر اور آخر میں as-built/O&M ہینڈ اوور۔ Hold Point چھوڑ کر کبھی آگے نہ بڑھیں اور concealed کام پر بعد میں دستخط نہ کریں۔",
+  "v-c4": "فوری اعداد: fusion splice ≤ 0.1 dB، connector ≤ 0.3 سے 0.5 dB، Cat6 untwist ≤ 13 mm، PoE+ 30 W اور PoE++ 60 سے 90 W، PA میں ambient + 10 سے 15 dBA اور STI ≥ 0.50، بیٹری 24 گھنٹے + 5 منٹ، IR عموماً 100 MOhm سے اوپر۔"
+};
 })();

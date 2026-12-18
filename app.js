@@ -4,7 +4,7 @@ var KB = window.KB, $ = function (s, r) { return (r || document).querySelector(s
 var KEY = 'icp.v1';
 var DEF = { lang: 'en', saved: [], weak: [], scores: [], notes: {}, cv: {}, owner: null, live: {}, sce: null };
 var S = load();
-function seedCV() { var D = (KB.cvDefaults || {}); S.cv = S.cv || {}; var ch = false; Object.keys(D).forEach(function (k) { if (S.cv[k] === undefined) { S.cv[k] = D[k]; ch = true; } }); if (!S.sce) { S.sce = { status: 'pending', no: '', exp: '', custom: '' }; ch = true; } if (ch) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } } }
+function seedCV() { var D = (KB.cvDefaults || {}); S.cv = S.cv || {}; var ch = false; if (S.seedv !== 2) { ['systems', 'gap'].forEach(function (k) { if (!S.cv[k] || !String(S.cv[k]).trim()) { delete S.cv[k]; } }); S.seedv = 2; ch = true; } Object.keys(D).forEach(function (k) { if (S.cv[k] === undefined) { S.cv[k] = D[k]; ch = true; } }); if (!S.sce) { S.sce = { status: 'pending', no: '', exp: '', custom: '' }; ch = true; } if (ch) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } } }
 function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEF); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Storage full or blocked'); } }
 function fill(t) { return String(t).replace(/\[\[(\w+)\]\]/g, function (m, k) { var v = k === 'sce' ? sceText() : (S.cv && S.cv[k]); return v && v.trim() ? v.trim() : '⟦add in CV tab⟧'; }); }
@@ -107,22 +107,32 @@ function topicCard(t, open) {
     '<button class="btn sm' + (saved ? ' pri' : '') + '" data-act="save">' + (saved ? '★ Saved' : '☆ Save') + '</button>' +
     '<button class="btn sm' + (weak ? ' am' : '') + '" data-act="weak">' + (weak ? '⚑ Weak area' : '⚐ Mark weak') + '</button></div></article>';
 }
+function copilotList() {
+  var ids = {}; KB.topics.forEach(function (t) { ids[t.id] = t; });
+  var inCat = function (t) { return state.cat === 'All' || t.cat === state.cat; };
+  if (!state.q.trim()) return { list: KB.topics.filter(inCat), near: [] };
+  var m = ICP.match ? ICP.match(state.q) : [], hits = [], near = [];
+  m.forEach(function (x) { var t = ids[x.it.id]; if (!t || !inCat(t)) return; if (x.s >= 6) hits.push(t); else if (near.length < 3) near.push(t); });
+  return { list: hits.slice(0, 12), near: near };
+}
+function renderResults() {
+  var r = copilotList(), el = $('#res'); if (!el) return;
+  if (r.list.length) { el.innerHTML = r.list.map(function (t) { return topicCard(t, false); }).join(''); return; }
+  el.innerHTML = '<div class="card"><b>No exact match.</b> Use this frame: 1) restate the question, 2) name the standard or document, 3) give your method in 3 steps, 4) give a real result. Try words like EOL, megger, NFPA, fibre, Fluke, NCR, WIR, HCIS.</div>' + (r.near.length ? '<div class="mut">Closest topics</div>' + r.near.map(function (t) { return topicCard(t, false); }).join('') : '');
+}
 function renderCopilot() {
-  var list = KB.topics.filter(function (t) { return state.cat === 'All' || t.cat === state.cat; })
-    .map(function (t) { return { t: t, s: score(t, state.q) }; }).filter(function (x) { return x.s > 0; })
-    .sort(function (a, b) { return b.s - a.s; });
-  $('#view').innerHTML = '<h2>Live Co-Pilot</h2>' +
+  $('#view').innerHTML = '<h2>Answer Search</h2>' +
     '<div class="row"><input id="q" type="text" placeholder="Type or speak the interviewer\'s question…" value="' + esc(state.q) + '" autocomplete="off" enterkeyhint="search">' + micBtn('q') + '</div>' +
-    '<div class="chips">' + cats.map(function (c) { return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
-    '<div id="res">' + (list.length ? list.map(function (x, i) { return topicCard(x.t, false); }).join('') :
-      '<div class="card"><b>No exact match.</b> Use this frame: 1) restate the question, 2) name the standard or document, 3) give your method in 3 steps, 4) give a real result. Try words like EOL, megger, NFPA, fibre, Fluke, NCR, WIR, HCIS.</div>') + '</div>';
+    '<div class="chips" id="cats">' + cats.map(function (c) { return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
+    '<div id="res"></div>';
+  renderResults();
   var q = $('#q');
-  q.addEventListener('input', function () { state.q = q.value; clearTimeout(renderCopilot.t); renderCopilot.t = setTimeout(function () { var p = q.selectionStart; renderCopilot(); var n = $('#q'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) { } }, 350); });
+  q.addEventListener('input', function () { state.q = q.value; clearTimeout(renderCopilot.t); renderCopilot.t = setTimeout(renderResults, 250); });
   wireMics($('#view'));
 }
 document.addEventListener('click', function (e) {
   var c = e.target.closest('[data-cat]');
-  if (c) { state.cat = c.dataset.cat; renderCopilot(); return; }
+  if (c) { state.cat = c.dataset.cat; document.querySelectorAll('#cats .chip').forEach(function (x) { x.classList.toggle('on', x.dataset.cat === state.cat); }); renderResults(); return; }
   var b = e.target.closest('[data-act]'); if (!b) return;
   var card = b.closest('[data-id]'); if (!card) return;
   var t = KB.topics.find(function (x) { return x.id === card.dataset.id; });
@@ -177,6 +187,11 @@ function showQ() {
   }, 1000);
   $('#sub').addEventListener('click', submit); $('#skip').addEventListener('click', function () { $('#ans').value = ''; submit(); });
 }
+function mockUr(q) {
+  if (!ICP.match) return '';
+  var m = ICP.match(q.t), b = m.filter(function (x) { return KB.topics.some(function (t) { return t.id === x.it.id; }); })[0], t = b && KB.topics.filter(function (x) { return x.id === b.it.id; })[0];
+  return t && b.s >= 5 && t.ur ? urHtml(t.ur) + cvUrFor(t) : '';
+}
 function grade(q, ans) {
   var a = ans.toLowerCase(), words = a.split(/\s+/).filter(Boolean), n = words.length;
   var hit = q.kw.filter(function (k) { return a.indexOf(k) > -1; }), miss = q.kw.filter(function (k) { return a.indexOf(k) < 0; });
@@ -209,7 +224,7 @@ function submit() {
   $('#view').innerHTML = '<div class="card"><div class="row"><div class="score ' + cls(g.s) + '">' + g.s.toFixed(1) + '<span class="mut sub"> / 10</span></div><div class="grow mut">' + g.n + ' words</div></div>' +
     '<div>' + g.hit.map(function (k) { return '<span class="pill hit">✓ ' + esc(k) + '</span>'; }).join('') + g.miss.map(function (k) { return '<span class="pill miss">✗ ' + esc(k) + '</span>'; }).join('') + '</div></div>' +
     '<div class="card"><span class="tag">Improvement tips</span><ul>' + g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
-    '<div class="card"><span class="tag">Model answer</span><p>' + esc(fill(q.model)) + '</p></div>' +
+    '<div class="card"><span class="tag">Model answer</span><p>' + esc(fill(q.model)) + '</p>' + mockUr(q) + '</div>' +
     '<div class="card hl"><span class="tag">Recruiter follow-up</span><p><b>' + esc(q.follow) + '</b></p></div>' +
     '<div class="row"><button class="btn grow" id="wk">⚑ Mark weak</button><button class="btn pri grow" id="nx">' + (M.i + 1 < M.qs.length ? 'Next question' : 'Finish') + '</button></div>';
   $('#wk').addEventListener('click', function () { var k = q.t; if (S.weak.indexOf(k) < 0) S.weak.push(k); save(); toast('Marked weak'); vib(); });
@@ -232,7 +247,7 @@ function renderVault() {
     '<div class="card"><span class="tag">Quick calculators</span>' +
     '<div class="row"><input id="c1" type="text" inputmode="decimal" placeholder="mA reading (4-20)"><button class="btn sm" id="b1">% of range</button></div><div id="o1" class="mut"></div><hr>' +
     '<div class="row"><input id="c2" type="text" inputmode="decimal" placeholder="Length m"><input id="c3" type="text" inputmode="decimal" placeholder="mm2 (1.5)"><button class="btn sm" id="b2">Loop Ω</button></div><div id="o2" class="mut"></div></div>' +
-    KB.vault.map(function (v) { return '<details class="card" id="' + v.id + '"><summary>' + esc(v.title) + '</summary><ul>' + v.body.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></details>'; }).join('');
+    KB.vault.map(function (v) { return '<details class="card" id="' + v.id + '"><summary>' + esc(v.title) + '</summary>' + (KB.vaultUr && KB.vaultUr[v.id] ? urHtml(KB.vaultUr[v.id]) : '') + '<ul class="vl">' + v.body.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></details>'; }).join('');
   $('#b1').addEventListener('click', function () { var m = parseFloat($('#c1').value); $('#o1').textContent = isNaN(m) ? 'Enter mA' : ((m - 4) / 16 * 100).toFixed(1) + ' % of range' + (m < 3.6 || m > 21 ? ' · NE43 fault range' : ''); });
   $('#b2').addEventListener('click', function () { var L = parseFloat($('#c2').value), A = parseFloat($('#c3').value), R = { 1: 18.1, 1.5: 12.1, 2.5: 7.41, 4: 4.61 }[A]; $('#o2').textContent = isNaN(L) || !R ? 'Use 1, 1.5, 2.5 or 4 mm2' : (2 * L / 1000 * R).toFixed(2) + ' Ω loop (go + return) at 20 °C'; });
 }
@@ -256,7 +271,7 @@ function renderSaved() {
       try {
         var j = JSON.parse(fr.result), d = j.data || j;
         if (!d || typeof d !== 'object') throw 0;
-        S = Object.assign({}, DEF, { lang: ['en', 'ur', 'both'].indexOf(d.lang) > -1 ? d.lang : S.lang, saved: Array.isArray(d.saved) ? d.saved.filter(function (x) { return typeof x === 'string'; }) : [], weak: Array.isArray(d.weak) ? d.weak.filter(function (x) { return typeof x === 'string'; }) : [], scores: Array.isArray(d.scores) ? d.scores.filter(function (x) { return x && typeof x.avg === 'number'; }) : [], cv: d.cv && typeof d.cv === 'object' ? d.cv : {}, owner: d.owner && Array.isArray(d.owner.vec) ? d.owner : null, live: d.live && typeof d.live === 'object' ? d.live : {} });
+        S = Object.assign({}, DEF, { lang: ['en', 'ur', 'both'].indexOf(d.lang) > -1 ? d.lang : S.lang, saved: Array.isArray(d.saved) ? d.saved.filter(function (x) { return typeof x === 'string'; }) : [], weak: Array.isArray(d.weak) ? d.weak.filter(function (x) { return typeof x === 'string'; }) : [], scores: Array.isArray(d.scores) ? d.scores.filter(function (x) { return x && typeof x.avg === 'number'; }) : [], cv: d.cv && typeof d.cv === 'object' ? d.cv : {}, owner: d.owner && Array.isArray(d.owner.vec) ? d.owner : null, live: d.live && typeof d.live === 'object' ? d.live : {}, sce: d.sce && typeof d.sce === 'object' ? d.sce : null, seedv: 2 }); seedCV();
         save(); applyLang(); toast('Imported'); renderSaved();
       } catch (x) { toast('Invalid backup file'); }
     }; fr.readAsText(f);
@@ -281,7 +296,7 @@ function renderCV() {
   $('#view').innerHTML = '<h2>My CV &amp; Experience Defense</h2>' +
     '<div class="card hl"><span class="tag">Profile (from your Q&amp;A sheet, 18 Dec)</span><ul class="plain"><li><b>' + esc(P.name) + '</b> · ' + esc(P.base) + ' · ' + esc(P.avail) + '</li>' + P.edu.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + P.jobs.map(function (x) { return '<li><b>' + esc(x) + '</b></li>'; }).join('') + '<li>' + esc(P.skills) + '</li><li>Languages: ' + esc(P.lang) + '</li></ul></div>' +
     '<div class="card warn"><b>Honesty rule:</b> answers below use only these facts plus the examples you type here. Fill the amber fields with things that are really true. Never claim a title, task or certificate you do not have.</div>' +
-    '<details class="card" open><summary>My real examples (stored only on this phone)</summary>' + CVF.map(function (f) { return '<label class="mut" for="cv_' + f[0] + '">' + esc(f[1]) + '</label><textarea class="short" id="cv_' + f[0] + '" data-cv="' + f[0] + '">' + esc((S.cv && S.cv[f[0]]) || '') + '</textarea>'; }).join('') + '<div class="card"><span class="tag">SCE card (Saudi Council of Engineers)</span><label class="mut" for="sce_st">Status</label><select id="sce_st"><option value="pending">Pending / verification in progress</option><option value="active">Active</option></select><div class="row"><input id="sce_no" type="text" placeholder="Membership number (when active)" autocomplete="off"><input id="sce_ex" type="text" placeholder="Expiry (optional)" autocomplete="off"></div><label class="mut" for="sce_cu">Custom wording (optional, overrides the above)</label><textarea class="short" id="sce_cu"></textarea><div class="mut small" id="sce_pv"></div></div>' + '<button class="btn pri w100" id="cvsave">Save examples</button></details>' +
+    '<details class="card" open><summary>My real examples (stored only on this phone)</summary><p class="mut small">Tools and gap answers are pre-filled with industry-standard wording. Edit any brand or detail anytime so it matches what you personally used and did.</p>' + CVF.map(function (f) { return '<label class="mut" for="cv_' + f[0] + '">' + esc(f[1]) + '</label><textarea class="short" id="cv_' + f[0] + '" data-cv="' + f[0] + '">' + esc((S.cv && S.cv[f[0]]) || '') + '</textarea>'; }).join('') + '<div class="card"><span class="tag">SCE card (Saudi Council of Engineers)</span><label class="mut" for="sce_st">Status</label><select id="sce_st"><option value="pending">Pending / verification in progress</option><option value="active">Active</option></select><div class="row"><input id="sce_no" type="text" placeholder="Membership number (when active)" autocomplete="off"><input id="sce_ex" type="text" placeholder="Expiry (optional)" autocomplete="off"></div><label class="mut" for="sce_cu">Custom wording (optional, overrides the above)</label><textarea class="short" id="sce_cu"></textarea><div class="mut small" id="sce_pv"></div></div>' + '<button class="btn pri w100" id="cvsave">Save examples</button></details>' +
     '<h3>Defense answers</h3><div id="cvlist">' + items.map(function (t) { return topicCard(t, false); }).join('') + '</div>';
   var sc = S.sce || {}; $('#sce_st').value = sc.status || 'pending'; $('#sce_no').value = sc.no || ''; $('#sce_ex').value = sc.exp || ''; $('#sce_cu').value = sc.custom || '';
   function sceRead() { S.sce = { status: $('#sce_st').value, no: $('#sce_no').value.trim(), exp: $('#sce_ex').value.trim(), custom: $('#sce_cu').value }; $('#sce_pv').textContent = 'Answer: ' + sceText(); }
@@ -292,7 +307,7 @@ function renderCV() {
 var ICP = window.ICP = { S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, urHtml: urHtml, cvUrFor: cvUrFor, score: score };
 ICP.TABNAMES = ['live', 'copilot', 'mock', 'vault', 'cv', 'saved'];
 window.addEventListener('load', function () {
-  seedCV(); applyLang();
+  seedCV(); applyLang(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
   var q = new URLSearchParams(location.search), p = q.get('tab');
   ICP.ready = q.get('ready') === '1';
   show(ICP.TABNAMES.indexOf(p) > -1 ? p : (ICP.tabs.live ? 'live' : 'copilot'));

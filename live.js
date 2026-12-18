@@ -54,7 +54,7 @@ I.match = match;
 function questionish(t) { return /\?\s*$|\b(what|how|why|when|where|which|who|can you|could you|do you|did you|have you|are you|is there|tell me|explain|describe|difference|walk me|define|give me|would you)\b/i.test(t); }
 
 /* ---------- state ---------- */
-var L = { listening: false, ctx: null, stream: null, an: null, tbuf: null, fbuf: null, tick: null, rec: null, frames: [], boundary: 0, card: null, prev: null, log: [], hearing: '', maxDb: -120, t0: 0, wl: null, enrolling: false, cls: 'quiet', db: -120 };
+var L = { listening: false, ctx: null, stream: null, an: null, tbuf: null, fbuf: null, tick: null, rec: null, frames: [], boundary: 0, card: null, prev: null, log: [], hearing: '', maxDb: -120, t0: 0, wl: null, enrolling: false, cls: 'quiet', db: -120, force: false, tapStart: false, lastFinal: null, blind: false };
 I.busy = function () { return L.listening || L.enrolling; };
 function now() { return performance.now(); }
 
@@ -107,7 +107,9 @@ function tickFrame() {
   var t = now(); while (L.frames.length && t - L.frames[0].t > 40000) L.frames.shift();
   var m = $('#lvl'); if (m) m.style.width = Math.max(0, Math.min(100, (db + 80) / 80 * 100)) + '%';
   var ce = $('#lcls'); if (ce) { ce.textContent = c === 'owner' ? 'YOU (ignored)' : c === 'other' ? 'OTHER VOICE' : 'quiet'; ce.className = 'pill ' + (c === 'owner' ? 'miss' : c === 'other' ? 'hit' : ''); }
-  var d = $('#ldb'); if (d) d.textContent = db.toFixed(0) + ' dB';
+  var blind = L.listening && t - L.t0 > 4000 && L.maxDb < -85; if (blind !== L.blind) { L.blind = blind; var n = $('#lnote'); if (n) n.textContent = blind ? 'Voice filter is blind: your phone gives the mic to speech recognition only (normal on Android). Interviewer detection now uses question wording. Use the 🎯 Hear question button for exact control.' : ''; }
+  var d = $('#ldb'); if (d) d.textContent = L.blind ? 'mic shared' : db.toFixed(0) + ' dB';
+  var st = $('#lfilt'); if (st) { st.textContent = !L.listening ? 'filter off' : L.blind ? 'FILTER BLIND' : 'filter active'; st.className = 'pill ' + (!L.listening ? '' : L.blind ? 'miss' : 'hit'); }
 }
 
 /* ---------- speech recognition ---------- */
@@ -127,7 +129,13 @@ function startRec() {
   try { r.start(); } catch (e) { }
 }
 function onFinal(text) {
-  var t = now(), from = L.boundary - 400; L.boundary = t;
+  var t = now();
+  if (L.lastFinal) {
+    if (text === L.lastFinal.text && t - L.lastFinal.t < 4000) return;
+    if (t - L.lastFinal.t < 8000 && text.indexOf(L.lastFinal.text) === 0) { var rest = text.slice(L.lastFinal.text.length).trim(); L.lastFinal = { text: text, t: t }; if (!rest) return; text = rest; } else L.lastFinal = { text: text, t: t };
+  } else L.lastFinal = { text: text, t: t };
+  var from = L.boundary - 400; L.boundary = t;
+  if (L.force) { L.force = false; ask(text, 'tap'); if (L.tapStart) { L.tapStart = false; stop(); } return; }
   var fr = L.frames.filter(function (f) { return f.t >= from; }), n = fr.length, own = fr.filter(function (f) { return f.c === 'owner'; }).length, verdict;
   if (n < 6) verdict = 'unverified'; else verdict = own / n >= .5 ? 'owner' : 'other';
   var info = n >= 6 ? Math.round(own / n * 100) + '% you' : 'filter blind';
@@ -135,6 +143,7 @@ function onFinal(text) {
   if (verdict === 'unverified') {
     if (LS().unsure === 'ignore') { addLog('unclear', text, 'ignored: ' + info); return; }
     if (!questionish(text)) { addLog('unclear', text, 'not a question, ignored'); return; }
+    if (/^(i|i'm|i've|i'd|my|we|our|in my|at my)\b/i.test(text)) { addLog('you', text, 'sounds like your own answer'); return; }
   }
   ask(text, info);
 }
@@ -166,7 +175,7 @@ function renderCard() {
   var it = c.item;
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
     '<div class="tpq">' + esc(it.q) + '</div>' +
-    '<ul class="tp">' + it.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
+    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
     (it.ur ? I.urHtml(it.ur) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
     '<details class="deepd"><summary>Deep technical details</summary><p>' + esc(fill(it.deep)) + '</p></details>' +
     (alts ? '<div class="mut">Other likely topics</div><div class="chips wrapc">' + alts + '</div>' : '');
@@ -181,20 +190,23 @@ function renderLog() {
 async function start() {
   if (L.listening) return;
   try { L.a = await openAudio(); } catch (e) { I.toast('Microphone blocked or busy'); L.a = null; }
-  L.listening = true; L.frames = []; L.boundary = now(); L.t0 = now(); L.maxDb = -120;
+  L.listening = true; L.frames = []; L.boundary = now(); L.t0 = now(); L.maxDb = -120; L.blind = false; L.lastFinal = null; var nn = $('#lnote'); if (nn) nn.textContent = '';
   if (L.a) L.tick = setInterval(tickFrame, 50);
   startRec();
   if (LS().wake) wakeOn();
-  setTimeout(function () { if (L.listening && L.maxDb < -85) { var n = $('#lnote'); if (n) n.textContent = 'Voice filter is blind: this phone gives the mic to speech recognition only. Using question-form detection instead.'; } }, 6000);
   setBtn(); I.vib();
 }
 function stop() {
   L.listening = false; clearInterval(L.tick); L.tick = null;
   try { L.rec && (L.rec.onend = null, L.rec.stop()); } catch (e) { } L.rec = null;
   if (L.a) { closeAudio(L.a); L.a = null; }
-  L.hearing = ''; setBtn();
+  L.hearing = ''; L.force = false; L.tapStart = false; setBtn();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (I.pendingReload) location.reload();
+}
+async function hearOne() {
+  L.force = true;
+  if (!L.listening) { L.tapStart = true; await start(); } else I.toast('Listening: the next sentence is treated as the interviewer question');
 }
 function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ Stop listening' : '▶ Start listening'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'LISTENING' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); } }
 
@@ -235,12 +247,12 @@ function refreshProfile() { var p = $('#lprof'); if (p) { var o = I.S().owner; p
 function render() {
   var s = LS(), banner = I.ready ? '<div class="card hl"><b>Call Mode Ready ✓</b> Screen is pinned awake. Tap Start listening when the call begins.</div>' : '';
   $('#view').innerHTML = banner +
-    '<div class="row wrap"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lprof"></span><span class="pill" id="lcls">quiet</span><span class="pill" id="ldb">-- dB</span></div>' +
+    '<div class="row wrap"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lprof"></span><span class="pill" id="lfilt">filter off</span><span class="pill" id="lcls">quiet</span><span class="pill" id="ldb">-- dB</span></div>' +
     '<div class="meter"><div id="lvl"></div><i id="lgate"></i></div>' +
     '<div class="row mt10"><button class="btn pri grow" id="lgo">▶ Start listening</button><button class="btn" id="lclr">Next / Clear</button></div>' +
     '<div class="mut small" id="lhear"></div><div class="mut small amber" id="lnote"></div>' +
     '<div id="lcard" class="lcard"></div>' +
-    '<div class="row wrap mt10"><button class="btn sm" id="lprev">↩ Previous answer</button><button class="btn sm" id="lwake">📌 Pin screen awake</button></div>' +
+    '<div class="row wrap mt10"><button class="btn sm" id="lprev">↩ Previous answer</button><button class="btn sm" id="lwake">📌 Pin screen awake</button><button class="btn sm am" id="lhear1">🎯 Hear question</button></div>' +
     '<div class="card mt10"><span class="tag">Interviewer asked something? (manual)</span><div class="row"><input id="lman" type="text" placeholder="Type the question…" autocomplete="off" enterkeyhint="go"><button class="btn pri" id="lmango">Show</button></div>' +
     '<div class="chips">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['loop-check', 'Loop check'], ['cv-pitch', 'About me'], ['cv-why-qc', 'Why QC']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     '<div class="card"><span class="tag">Heard</span><div id="llog"></div></div>' +
@@ -268,6 +280,7 @@ function render() {
   $('#lmango').addEventListener('click', function () { var v = $('#lman').value.trim(); if (v) { ask(v, 'manual'); $('#lman').value = ''; } });
   $('#lman').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lmango').click(); });
   $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); });
+  $('#lhear1').addEventListener('click', hearOne);
   $('#lenroll').addEventListener('click', enroll);
   $('#lenclr').addEventListener('click', function () { I.S().owner = null; I.save(); refreshProfile(); I.toast('Profile removed'); });
   upd(); refreshProfile(); renderCard(); renderLog(); setBtn();

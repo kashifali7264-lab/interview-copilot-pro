@@ -1,4 +1,4 @@
-const VERSION = 'icp-v2.2.0';
+const VERSION = 'icp-v2.3.0';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'data2.js', 'data3.js', 'live.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {
@@ -13,9 +13,10 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(req, {ignoreSearch: true}).then(hit => {
       const net = fetch(req).then(res => {
-        if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
+        if (res && res.ok) { const copy = res.clone(); return caches.open(VERSION).then(c => c.put(req, copy)).then(() => res); }
         return res;
       }).catch(() => hit || caches.match('index.html'));
+      e.waitUntil(net.catch(() => {}));
       return hit || net;
     })
   );

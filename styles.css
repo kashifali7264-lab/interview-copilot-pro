@@ -35,7 +35,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--em);border-color
 .quick .lbl{font-size:12px;font-weight:700;color:var(--em)}
 .deep{display:none;margin-top:8px;color:#cfdde0}.deep.open{display:block}
 .ur{direction:rtl;text-align:right;font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Noto Naskh Arabic",system-ui,serif;font-size:19px;line-height:2.1;background:rgba(245,158,11,.08);border-right:4px solid var(--am);border-radius:10px;padding:10px 12px;margin:8px 0}
-body.lang-en .ur,body.lang-en .urdeep{display:none}body.lang-ur .qen,body.lang-ur .quick,body.lang-ur .deep{display:none}
+body.lang-en .ur,body.lang-en .urdeep{display:none}body.lang-ur .quick{display:none}body.lang-ur .deep{display:none}body.lang-ur .deep.open{display:block}
 .mut{color:var(--mut);font-size:14px}.big{font-size:42px;font-weight:800;letter-spacing:-.02em}
 .timer{font-variant-numeric:tabular-nums;font-size:28px;font-weight:800;color:var(--am)}.timer.low{color:var(--red)}
 .bar{height:10px;background:var(--bg);border-radius:9px;overflow:hidden}.bar>div{height:100%;background:linear-gradient(90deg,var(--em),var(--am));width:0;transition:width .4s}
@@ -72,6 +72,10 @@ details.deepd{margin:10px 0;color:#cfdde0}details.deepd summary{min-height:44px;
 input[type=range]{width:100%;min-height:44px;accent-color:var(--em)}
 input[type=checkbox]{width:26px;height:26px;accent-color:var(--em)}
 label.row{min-height:44px}
-body.lang-ur .lcard .tp,body.lang-ur .lcard .tpq{display:none}
+body.lang-ur .lcard ul.tp:not(.keep){display:none}
 ul.urul{margin:0;padding-right:20px;padding-left:0}ul.urul li{margin:6px 0}
 ul.tp.sub li{font-size:calc(var(--lfs) * .75);font-weight:500}
+
+.vl{margin:6px 0}
+.seg{flex:none}.seg button{white-space:nowrap;padding:9px 8px;font-size:12px}
+.brand b{font-size:14px}.brand small{font-size:10px}
