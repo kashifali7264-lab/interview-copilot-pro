@@ -22,7 +22,7 @@ function buildIndex() {
   IDX.push({ id: 'gcc-avail', q: 'Availability, notice period, Iqama, salary expectation', quick: ['Give your real availability date and notice period.', 'State your Iqama or visa and transfer status honestly.', 'Salary: give a range and ask for the package break-up (see Vault scripts).'], deep: 'Be direct. Confirm contract length, probation, allowances (housing, transport), air ticket, medical insurance, and end-of-service per Saudi labour law.', ur: null, cat: 'GCC', tags: 'available notice period salary expectation package iqama transfer visa joining join' });
 }
 var MINS = 16;
-var STOP = 'the a an and or of to in on for with is are was were be do does did you your me my we i it this that what how why when where which can could would should please tell about give any have has had from at as by'.split(' ');
+var STOP = 'explain describe experience work working the a an and or of to in on for with is are was were be do does did you your me my we i it this that what how why when where which can could would should please tell about give any have has had from at as by'.split(' ');
 var ALIAS = [[/\be\.? ?o\.? ?l\b|end of line|end-of-line/g, 'eol'], [/\bn\.? ?f\.? ?p\.? ?a\.?\b/g, 'nfpa'], [/\bp\.? ?l\.? ?c\.?\b/g, 'plc'], [/\bd\.? ?c\.? ?s\.?\b/g, 'dcs'], [/\bn\.? ?c\.? ?r\.?\b|non[- ]?conformance|non[- ]?conformity/g, 'ncr'], [/\bi\.? ?t\.? ?p\.?\b|inspection (and|&) test plan/g, 'itp'], [/\bw\.? ?i\.? ?r\.?\b/g, 'wir'], [/\bm\.? ?i\.? ?r\.?\b/g, 'mir'], [/\bm\.? ?a\.? ?r\.?\b/g, 'mar'], [/\bc\.? ?c\.? ?t\.? ?v\.?\b/g, 'cctv'], [/\bf\.? ?a\.? ?c\.? ?p\.?\b/g, 'facp'], [/\bi\.? ?r\b test|insulation resistance|\bmega ?ohm|meg(g)?er/g, 'megger ir insulation'], [/four (to|-) ?twenty|4 ?(to|-) ?20/g, '4-20'], [/\bclass (a|b)\b/g, 'class $1'], [/\bsaudi aramco\b/g, 'aramco'], [/\bred sea steel\b/g, 'red sea steel'], [/\bhold point\b|\bwitness point\b/g, 'hold witness itp']];
 function norm(s) { s = ' ' + s.toLowerCase().replace(/[^a-z0-9\-\.\? ]/g, ' ') + ' '; ALIAS.forEach(function (a) { s = s.replace(a[0], a[1]); }); return s; }
 function toks(s) { return norm(s).split(/[^a-z0-9\-]+/).filter(function (w) { return w.length > 1 && STOP.indexOf(w) < 0; }).map(function (w) { return w.length > 4 ? w.replace(/(es|s)$/, '') : w; }); }
@@ -156,12 +156,18 @@ function renderCard() {
   var el = $('#lcard'); if (!el) return; var c = L.card;
   if (!c) { el.innerHTML = '<div class="idle"><div class="big">🎧</div><b>Waiting for the interviewer…</b><p class="mut">The answer appears here and stays until the next interviewer question or until you tap Clear. Your own voice never replaces it.</p></div>'; return; }
   var alts = (c.alts || []).map(function (a) { return '<button class="chip" data-pick="' + esc(a.id) + '">' + esc(a.q.length > 46 ? a.q.slice(0, 44) + '…' : a.q) + '</button>'; }).join('');
-  if (c.kind === 'none') { el.innerHTML = '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div><div class="card"><b>No stored answer for this one.</b><p class="mut">Buy time: restate the question, then answer from your real experience. Try a close topic:</p><div class="chips wrapc">' + alts + '</div></div>'; return; }
+  if (c.kind === 'none') {
+    var cl = (c.alts || [])[0];
+    el.innerHTML = '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' +
+      '<div class="tpq">Use this safe frame while you think</div><ul class="tp"><li>Restate the question in one line.</li><li>Name the standard or document that governs it (spec, ITP, NFPA 72, TIA-568, SBC).</li><li>Give your method in 3 steps, then the record you keep.</li><li>Close with a real example from your work.</li></ul>' +
+      (cl ? '<div class="mut">Closest topic: <b>' + esc(cl.q) + '</b></div><ul class="tp sub">' + cl.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') +
+      (alts ? '<div class="mut">Other close topics</div><div class="chips wrapc">' + alts + '</div>' : ''); return;
+  }
   var it = c.item;
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
     '<div class="tpq">' + esc(it.q) + '</div>' +
     '<ul class="tp">' + it.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
-    (it.ur ? '<div class="ur">' + esc(it.ur) + '</div>' : '') +
+    (it.ur ? I.urHtml(it.ur) : '') +
     '<details class="deepd"><summary>Deep technical details</summary><p>' + esc(fill(it.deep)) + '</p></details>' +
     (alts ? '<div class="mut">Other likely topics</div><div class="chips wrapc">' + alts + '</div>' : '');
   el.scrollTop = 0;
@@ -236,7 +242,7 @@ function render() {
     '<div id="lcard" class="lcard"></div>' +
     '<div class="row wrap mt10"><button class="btn sm" id="lprev">↩ Previous answer</button><button class="btn sm" id="lwake">📌 Pin screen awake</button></div>' +
     '<div class="card mt10"><span class="tag">Interviewer asked something? (manual)</span><div class="row"><input id="lman" type="text" placeholder="Type the question…" autocomplete="off" enterkeyhint="go"><button class="btn pri" id="lmango">Show</button></div>' +
-    '<div class="chips">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['loop-check', 'Loop check'], ['cv-pitch', 'About me'], ['cv-why-switch', 'Why switch']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+    '<div class="chips">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['loop-check', 'Loop check'], ['cv-pitch', 'About me'], ['cv-why-qc', 'Why QC']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     '<div class="card"><span class="tag">Heard</span><div id="llog"></div></div>' +
     '<details class="card"><summary>Call settings &amp; owner voice</summary>' +
     '<div id="lenr"></div><div class="row wrap mt10"><button class="btn am" id="lenroll">🎙 Enroll Owner Voice (Ignore Me)</button><button class="btn sm" id="lenclr">Remove profile</button></div>' +

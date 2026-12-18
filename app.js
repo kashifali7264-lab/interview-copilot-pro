@@ -7,6 +7,7 @@ var S = load();
 function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEF); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Storage full or blocked'); } }
 function fill(t) { return String(t).replace(/\[\[(\w+)\]\]/g, function (m, k) { var v = S.cv && S.cv[k]; return v && v.trim() ? v.trim() : '⟦add in CV tab⟧'; }); }
+function urHtml(u) { var p = String(u).split('۔').map(function (x) { return x.trim(); }).filter(Boolean); return '<div class="ur"><ul class="urul">' + p.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 2000); }
 function vib(n) { if (navigator.vibrate) navigator.vibrate(n || 15); }
@@ -86,7 +87,7 @@ function topicCard(t, open) {
   var saved = S.saved.indexOf(t.id) > -1, weak = S.weak.indexOf(t.id) > -1;
   return '<article class="card hl" data-id="' + t.id + '"><span class="tag">' + esc(t.cat) + '</span><h3 class="qen">' + esc(t.q) + '</h3>' +
     '<div class="quick"><div class="lbl">QUICK-SPEAK · about 15 seconds</div><ul>' + t.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul></div>' +
-    '<div class="ur">' + esc(t.ur) + '</div>' +
+    urHtml(t.ur) +
     '<div class="deep' + (open ? ' open' : '') + '"><div class="tag">Deep technical explanation</div><p>' + esc(fill(t.deep)) + '</p></div>' +
     '<div class="row wrap"><button class="btn sm" data-act="deep">' + (open ? 'Hide' : 'Deep dive') + '</button>' +
     '<button class="btn sm" data-act="speak">🔊 Speak</button>' +
@@ -101,7 +102,7 @@ function renderCopilot() {
     '<div class="row"><input id="q" type="text" placeholder="Type or speak the interviewer\'s question…" value="' + esc(state.q) + '" autocomplete="off" enterkeyhint="search">' + micBtn('q') + '</div>' +
     '<div class="chips">' + cats.map(function (c) { return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
     '<div id="res">' + (list.length ? list.map(function (x, i) { return topicCard(x.t, false); }).join('') :
-      '<div class="empty">No match. Try words like EOL, megger, NFPA, loop check, PLC, ITP.</div>') + '</div>';
+      '<div class="card"><b>No exact match.</b> Use this frame: 1) restate the question, 2) name the standard or document, 3) give your method in 3 steps, 4) give a real result. Try words like EOL, megger, NFPA, fibre, Fluke, NCR, WIR, HCIS.</div>') + '</div>';
   var q = $('#q');
   q.addEventListener('input', function () { state.q = q.value; clearTimeout(renderCopilot.t); renderCopilot.t = setTimeout(function () { var p = q.selectionStart; renderCopilot(); var n = $('#q'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) { } }, 350); });
   wireMics($('#view'));
@@ -261,18 +262,19 @@ function show(t) {
 }
 $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { show(b.dataset.tab); vib(); } });
 /* ---------- CV defense tab ---------- */
-var CVF = [['ex1', 'Real duty at Red Sea Steel (instruments, alarms, shutdowns, permits you handle)'], ['ex2', 'One real achievement or result (a fault you caught, downtime saved, safety catch)'], ['ex3', 'A task or study you really did that relates to QC/ELV (loop checks, megger, calibration, courses)'], ['systems', 'Instruments / DCS / PLC / systems you have really used'], ['gesico', 'Your role and duties at GESICO (Nov 2020 - Apr 2023)'], ['gap', 'Honest reason for the 2013-2015 gap']];
+var CVF = [['ex1', 'Your real QC duties at Red Sea Steel (what you inspect, approve, test)'], ['ex2', 'One real achievement or result (a defect caught, NCR closed, time saved)'], ['ex3', 'Your real ELV tasks at MOBCO / KAUST Hotel (systems, areas, tests you personally did)'], ['systems', 'Brands, systems and test tools you have really used'], ['sce', 'Your exact SCE status (category, number, expiry) or planned date'], ['gap', 'Honest reason for the 2013-2015 gap']];
 function renderCV() {
-  var items = KB.topics.filter(function (t) { return t.cat === 'CV'; });
+  var items = KB.topics.filter(function (t) { return t.cat === 'CV'; }), P = KB.profile;
   $('#view').innerHTML = '<h2>My CV &amp; Experience Defense</h2>' +
-    '<div class="card hl"><span class="tag">Verified facts</span><ul class="plain"><li><b>B.Tech Electronics</b>, Indus University Karachi, 2015-2019</li><li><b>Diploma in Instrumentation and Process Control</b>, Pak Swiss Training Center Karachi, 2010-2013</li><li><b>Operator</b>, Red Sea Steel, Rabigh KSA, April 2023 to present</li><li><b>GESICO</b>, Nov 2020 to April 2023</li></ul></div>' +
+    '<div class="card hl"><span class="tag">Profile (from your Q&amp;A sheet, 18 Dec)</span><ul class="plain"><li><b>' + esc(P.name) + '</b> · ' + esc(P.base) + ' · ' + esc(P.avail) + '</li>' + P.edu.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + P.jobs.map(function (x) { return '<li><b>' + esc(x) + '</b></li>'; }).join('') + '<li>' + esc(P.skills) + '</li><li>Languages: ' + esc(P.lang) + '</li></ul></div>' +
+    '<div class="card warn"><b>Check your dates:</b> this profile replaced the earlier one (Operator at Red Sea Steel from Apr 2023, GESICO Nov 2020 to Apr 2023). Employers verify roles and dates, so make sure every answer matches your CV, certificates and references.</div>' +
     '<div class="card warn"><b>Honesty rule:</b> answers below use only these facts plus the examples you type here. Fill the amber fields with things that are really true. Never claim a title, task or certificate you do not have.</div>' +
     '<details class="card" open><summary>My real examples (stored only on this phone)</summary>' + CVF.map(function (f) { return '<label class="mut" for="cv_' + f[0] + '">' + esc(f[1]) + '</label><textarea class="short" id="cv_' + f[0] + '" data-cv="' + f[0] + '">' + esc((S.cv && S.cv[f[0]]) || '') + '</textarea>'; }).join('') + '<button class="btn pri w100" id="cvsave">Save examples</button></details>' +
     '<h3>Defense answers</h3><div id="cvlist">' + items.map(function (t) { return topicCard(t, false); }).join('') + '</div>';
   $('#cvsave').addEventListener('click', function () { document.querySelectorAll('[data-cv]').forEach(function (e) { S.cv[e.dataset.cv] = e.value; }); save(); toast('Saved'); vib(); renderCV(); });
 }
 
-var ICP = window.ICP = { S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, score: score };
+var ICP = window.ICP = { S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, urHtml: urHtml, score: score };
 ICP.TABNAMES = ['live', 'copilot', 'mock', 'vault', 'cv', 'saved'];
 window.addEventListener('load', function () {
   applyLang();

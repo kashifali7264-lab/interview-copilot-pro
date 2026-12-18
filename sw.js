@@ -1,5 +1,5 @@
-const VERSION = 'icp-v2.0.0';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'data2.js', 'live.js', 'manifest.webmanifest',
+const VERSION = 'icp-v2.1.0';
+const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'data2.js', 'data3.js', 'live.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
