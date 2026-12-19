@@ -54,7 +54,7 @@ I.match = match;
 var SMALL = [/\b(can|could|do|did) you (hear|see) me\b/i, /\b(hear|see) me (ok|okay|fine|clearly|well|properly)\b/i, /\bhow are you( doing| today| both)?\b/i, /\bhow('s| is| was) (it going|your (day|morning|weekend|journey|family|health|week))\b/i, /\b(are you|you) (still )?(there|on mute|muted|frozen)\b/i, /\b(your|my) (audio|video|voice|connection|internet|network|camera|mic|microphone|screen|signal)\b/i, /\b(audio|video|connection|network|signal|line) (is |was )?(bad|poor|breaking|choppy|lagging|fine|ok|okay|good|clear)\b/i, /\bthank(s| you)\b/i, /\b(had|have you had) (your )?(tea|coffee|lunch|breakfast|dinner)\b/i, /\bhow('s| is| was) the weather\b/i, /\b(hello|hi|hey|salam|assalam|good (morning|afternoon|evening)|welcome|bye|goodbye|take care|nice to meet)\b/i, /\b(one|a) (second|moment|minute)\b/i, /\bsorry\b/i, /\blet me (share|check|open|see|find|pull)\b/i, /\b(can|could) you (repeat|say that again)\b/i];
 var HR = /\b(tell me about (yourself|your)|introduce yourself|walk me through|why (should|do you want|did you leave|are you leaving|this|us|qc|saudi)|strengths?|weakness(es)?|salary|package|expected|notice period|joining|join (us|immediately)|availab\w*|relocat\w*|iqama|visa|transfer|gap|experience|years|project|challenge|conflict|deadline|team|pressure|mistake|failure|achievement|proud|safety|ncr|where do you see|five years|5 years|career|qualification|degree|b\.?tech|diploma|sce|membership|certif\w*|reference|current (role|job|company)|responsibilit\w*|day[- ]to[- ]day|situation|time when|leadership|supervis\w*|based|located|red sea|mobco|kaust|resume|cv)\b/i;
 var GREET = /^(\s*(hi|hello|hey|salam|assalam[\w\s]*|good (morning|afternoon|evening)|welcome|thank you|thanks?|okay|ok|alright|so|well|right|great|nice|sure|yes|yeah)\b[\s,.!-]*)+/i;
-function interviewQ(raw) {
+function interviewQ(raw, loose) {
   var t = raw.replace(/\s+/g, ' ').trim(), core = t.replace(GREET, '').trim(), words = core.split(/\s+/).filter(Boolean).length;
   if (words < 3) return { ok: false, why: 'too short / small talk' };
   var hr = HR.test(core), m = match(core), tech = !!(m[0] && m[0].s >= 10);
@@ -62,12 +62,13 @@ function interviewQ(raw) {
   if (small && !hr && !(m[0] && m[0].s >= 24)) return { ok: false, why: 'small talk / personal' };
   if (hr || tech) return { ok: true, why: hr ? 'CV / HR' : 'technical' };
   if (words >= 4 && /^(explain|describe|walk me|tell me|define|what (is|are|do|does|would|will)|how (do|does|did|would|will|can|should)|why (do|did|would|is|are)|which|when (do|would|should)|difference|compare|give (me )?an example|have you|did you|do you|can you (explain|describe|tell|walk|give|define)|could you (explain|describe|tell|walk|give|define)|would you)\b/i.test(core)) return { ok: true, why: 'interview question' };
+  if (loose) return { ok: true, why: 'topic not recognised, using closest' };
   return { ok: false, why: 'not an interview question' };
 }
 function questionish(t) { return /\?\s*$|\b(what|how|why|when|where|which|who|can you|could you|do you|did you|have you|are you|is there|tell me|explain|describe|difference|walk me|define|give me|would you)\b/i.test(t); }
 
 /* ---------- state ---------- */
-var L = { listening: false, ctx: null, stream: null, an: null, tbuf: null, fbuf: null, tick: null, rec: null, frames: [], boundary: 0, card: null, prev: null, log: [], hearing: '', maxDb: -120, t0: 0, wl: null, enrolling: false, cls: 'quiet', db: -120, force: false, tapStart: false, oneShot: false, lastFinal: null, blind: false, recActive: false, recStarting: false, lastEnd: 0, restarts: 0, rst: [], wd: null, autoSwitched: false };
+var L = { errs: [], capIdx: 0, capLen: 0, curLen: 0, capText: '', stat: '', listening: false, ctx: null, stream: null, an: null, tbuf: null, fbuf: null, tick: null, rec: null, frames: [], boundary: 0, card: null, prev: null, log: [], hearing: '', maxDb: -120, t0: 0, wl: null, enrolling: false, cls: 'quiet', db: -120, force: false, tapStart: false, oneShot: false, lastFinal: null, blind: false, recActive: false, recStarting: false, lastEnd: 0, restarts: 0, rst: [], wd: null, autoSwitched: false };
 I.busy = function () { return L.listening || L.enrolling; };
 function now() { return performance.now(); }
 
@@ -132,15 +133,44 @@ function recStatus() {
   if (c) { c.classList.toggle('gap', L.listening && !tap && !L.recActive); c.classList.toggle('armed', L.listening && L.recActive); }
   var rc = $('#lrst'); if (rc) rc.textContent = 'Mic restarts this session: ' + L.restarts;
 }
+function setStat(msg, cls) { L.stat = msg; var e = $('#lstat'); if (e) { e.textContent = msg; e.className = 'lstat ' + (cls || ''); } }
+function head(t, n) { var w = t.split(/\s+/); return w.slice(0, n || 8).join(' ') + (w.length > (n || 8) ? '…' : ''); }
+function capResult(ev) {
+  var parts = [], last = ev.results.length - 1;
+  if (L.capIdx > last) L.capIdx = 0; /* results list restarted (new recognition session) */
+  for (var i = L.capIdx; i <= last; i++) { var tx = (ev.results[i][0] && ev.results[i][0].transcript || '').trim(); if (tx) parts.push(tx); }
+  L.capLen = ev.results.length; L.capText = parts.join(' ').trim();
+  if (!L.capText) return;
+  L.capFinal = !!(ev.results[last] && ev.results[last].isFinal);
+  setStat('Heard: “' + head(L.capText) + '”', 'heard');
+  var h = $('#lhear'); if (h) h.textContent = '… ' + L.capText;
+  clearTimeout(L.silT); L.silT = setTimeout(function () { commitCapture('silence'); }, L.capFinal ? 700 : 1500);
+  clearTimeout(L.capT); L.capT = setTimeout(function () { commitCapture('timeout'); }, 20000);
+}
+function commitCapture(why) {
+  if (!L.capturing) return;
+  clearTimeout(L.silT);
+  var text = (L.capText || '').trim();
+  try {
+    if (!text) { if (why === 'timeout' || why === 'giveup') { endCapture(); setStat('Nothing heard from the phone mic (' + (L.errs.length ? L.errs.join(', ') : 'no text returned') + '). Tap 🎯 and retry; keep the call on speakerphone.', 'err'); } return; }
+    var f = interviewQ(text, true);
+    if (!f.ok) { addLog('unclear', text, 'ignored: ' + f.why); L.capIdx = L.capLen; L.capText = ''; setStat('Skipped (' + f.why + '): “' + head(text, 6) + '” — still listening', 'skip'); var h = $('#lhear'); if (h) h.textContent = ''; return; }
+    setStat('Generating answer…', 'heard'); L.hearing = ''; L.lastFinal = { text: text, t: now() };
+    ask(text, 'tap');
+    endCapture();
+    setStat('Answer ready ✓ “' + head(text, 6) + '”', 'ok');
+  } catch (e) { endCapture(); setStat('ERROR: ' + (e && e.message || e), 'err'); }
+}
 function flushInterim() { if (L.hearing) { var tx = L.hearing; L.hearing = ''; var h = $('#lhear'); if (h) h.textContent = ''; onFinal(tx); } }
 function startRec() {
   if (L.recActive || L.recStarting) return;
   var R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) { I.toast('Speech recognition not supported here. Use the manual box or chips.'); return; }
   var r = L.rec = new R(); r.lang = LS().lang; r.continuous = true; r.interimResults = true;
-  r.onstart = function () { L.recActive = true; L.recStarting = false; recStatus(); };
+  r.onstart = function () { L.recActive = true; L.recStarting = false; L.curLen = 0; if (L.capturing) { L.capIdx = 0; L.capText = ''; setStat('Listening… ask or let the interviewer speak', 'heard'); } recStatus(); };
   r.onresult = function (ev) {
-    L.recActive = true;
+    L.recActive = true; L.curLen = ev.results.length;
+    if (L.capturing) { capResult(ev); return; }
     for (var i = ev.resultIndex; i < ev.results.length; i++) {
       var tx = ev.results[i][0].transcript.trim();
       if (ev.results[i].isFinal) { L.hearing = ''; if (tx) onFinal(tx); } else { L.hearing = tx; }
@@ -148,12 +178,14 @@ function startRec() {
     var h = $('#lhear'); if (h) h.textContent = L.hearing ? '… ' + L.hearing : '';
   };
   r.onerror = function (ev) {
+    if (ev.error && ev.error !== 'aborted') { L.errs.push(ev.error); L.errs = L.errs.slice(-3); if (L.capturing) setStat('Mic: ' + ev.error + (ev.error === 'no-speech' ? ' (phone mic heard nothing — raise call volume / speakerphone)' : ''), 'err'); }
     if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { I.toast('Speech permission blocked'); stop(); }
     else if (ev.error === 'network') I.toast('Speech service needs internet');
     else if (ev.error === 'audio-capture') { L.blind = true; I.toast('Mic is busy (call app?). Use 🎯 Hear question or the chips.'); }
   };
   r.onend = function () {
     L.recActive = false; L.recStarting = false; L.lastEnd = now(); L.restarts++;
+    if (L.capturing) { commitCapture('end'); if (L.capturing && L.rec === r) { setStat('Mic restarted, still listening…', 'heard'); setTimeout(function () { if (L.capturing && !L.recActive) startRec(); }, 120); } recStatus(); return; }
     flushInterim();
     var t = now(); L.rst.push(t); L.rst = L.rst.filter(function (x) { return t - x < 60000; });
     if (L.listening && LS().mode === 'auto' && L.rst.length >= 6 && !L.autoSwitched) {
@@ -196,6 +228,7 @@ function ask(text, info) {
   var m = match(text), best = m[0];
   L.prev = L.card;
   if (best && best.s >= MINS) L.card = { kind: 'match', item: best.it, heard: text, alts: m.slice(1, 4).map(function (x) { return x.it; }) };
+  else if (best && best.s >= 8) L.card = { kind: 'match', near: true, item: best.it, heard: text, alts: m.slice(1, 4).map(function (x) { return x.it; }) };
   else L.card = { kind: 'none', heard: text, alts: m.slice(0, 3).map(function (x) { return x.it; }) };
   renderCard(); vib();
 }
@@ -214,7 +247,7 @@ function renderCard() {
   }
   var it = c.item;
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
-    '<div class="tpq">' + esc(it.q) + '</div>' +
+    '<div class="tpq">' + (c.near ? 'Closest topic: ' : '') + esc(it.q) + '</div>' +
     (it.say ? '<div class="say"><span>SAY FIRST</span>' + esc(fill(it.say)) + '</div>' : '') +
     '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
     (it.ur ? I.urHtml(it.ur) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
@@ -235,7 +268,7 @@ async function start() {
   L.listening = true; L.frames = []; L.boundary = now(); L.t0 = now(); L.maxDb = -120; L.blind = false; L.lastFinal = null; L.restarts = 0; L.rst = []; L.autoSwitched = false; var nn = $('#lnote'); if (nn) nn.textContent = '';
   if (L.a) L.tick = setInterval(tickFrame, 50);
   clearInterval(L.wd); L.wd = setInterval(watchdog, 1500);
-  if (!tap || L.force) startRec();
+  if (!tap || L.capturing) startRec();
   if (LS().wake) wakeOn();
   setBtn(); recStatus(); I.vib();
 }
@@ -243,25 +276,26 @@ function stop() {
   L.listening = false; clearInterval(L.tick); L.tick = null; clearInterval(L.wd); L.wd = null; L.oneShot = false;
   try { L.rec && (L.rec.onend = null, L.rec.stop()); } catch (e) { } L.rec = null;
   if (L.a) { closeAudio(L.a); L.a = null; }
-  clearTimeout(L.capT); L.capturing = false; L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
+  clearTimeout(L.capT); clearTimeout(L.silT); L.capturing = false; L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (I.pendingReload) location.reload();
 }
 function endCapture() {
-  clearTimeout(L.capT); L.capturing = false; L.force = false; var ts = L.tapStart, os = L.oneShot; L.tapStart = false; L.oneShot = false;
+  clearTimeout(L.capT); clearTimeout(L.silT); L.capturing = false; L.force = false; var ts = L.tapStart, os = L.oneShot; L.tapStart = false; L.oneShot = false;
   if (ts) stop(); else if (os) { try { L.rec && L.rec.stop(); } catch (e) { } }
   setBtn(); recStatus();
 }
 async function hearOne() {
-  if (L.capturing) { endCapture(); I.toast('Capture stopped'); return; }
-  L.force = true; L.capturing = true; vib();
-  clearTimeout(L.capT); L.capT = setTimeout(function () { if (L.capturing) { endCapture(); I.toast('No interview question heard. Tap 🎯 and try again.'); } }, 25000);
+  if (L.capturing) { endCapture(); setStat('Capture stopped.', 'skip'); return; }
+  L.force = false; L.capturing = true; L.capText = ''; L.capIdx = L.curLen || 0; L.errs = []; vib();
+  clearTimeout(L.capT); L.capT = setTimeout(function () { commitCapture('timeout'); }, 20000);
+  setStat('Starting mic…', 'heard');
   if (!L.listening) { L.tapStart = true; await start(); setBtn(); return; }
   L.oneShot = LS().mode === 'tap';
-  if (!L.recActive) { L.recStarting = false; startRec(); }
-  setBtn(); I.toast('Listening for ONE question…');
+  if (!L.recActive) { L.recStarting = false; startRec(); } else { setStat('Listening… ask or let the interviewer speak', 'heard'); }
+  setBtn();
 }
-function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ End Call Mode' : '▶ Start Call Mode'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'CALL MODE' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); }  var h = $('#lhear1'); if (h) { h.textContent = L.capturing ? '■ Stop capture' : '🎯 Hear ONE question'; h.classList.toggle('red', !!L.capturing); } var cp = $('#lcap'); if (cp) { cp.textContent = L.capturing ? '🎙 hearing ONE question…' : ''; cp.className = 'pill' + (L.capturing ? ' amberp' : ''); cp.hidden = !L.capturing; } }
+function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ End Call Mode' : '▶ Start Call Mode'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'CALL MODE' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); }  var h = $('#lhear1'); if (h) { h.textContent = L.capturing ? '■ Listening… tap to stop' : '🎯 Hear ONE question'; h.classList.toggle('red', !!L.capturing); } var cp = $('#lcap'); if (cp) { cp.textContent = L.capturing ? '🎙 hearing ONE question…' : ''; cp.className = 'pill' + (L.capturing ? ' amberp' : ''); cp.hidden = !L.capturing; } }
 
 /* ---------- wake lock ---------- */
 async function wakeOn() {
@@ -301,6 +335,7 @@ function render() {
   var s = LS(), banner = I.ready ? '<div class="card hl"><b>Call Mode Ready ✓</b> Screen is pinned awake. Tap 🎯 for each question.</div>' : '';
   $('#view').innerHTML =
     '<div class="row wrap lhead"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lrec">mic off</span><span class="pill" id="lcap"></span></div>' +
+    '<div id="lstat" class="lstat" role="status" aria-live="polite">Ready. Tap 🎯 as the question starts.</div>' +
     '<div id="lcard" class="lcard"></div>' +
     banner +
     '<div class="mut small lhint"><b>Call Mode</b> keeps the screen awake with the mic OFF. <b>🎯</b> opens the mic for ONE question, then closes it so the call audio is never held.</div>' +

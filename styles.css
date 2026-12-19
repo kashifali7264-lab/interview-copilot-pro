@@ -91,7 +91,7 @@ ul.tp.sub li{font-size:calc(var(--lfs) * .75);font-weight:500}
 
 /* single-phone eye-contact layout: answer card at the top (near the camera), controls in the thumb zone */
 .lhead{margin:0 0 6px;gap:6px}
-.lcard{min-height:0;max-height:min(48vh,calc(100vh - 330px));margin-top:0;padding:10px 12px}
+.lcard{min-height:0;max-height:min(48vh,calc(100vh - 360px));margin-top:0;padding:10px 12px}
 .lcard .idle{padding:6px 0}.lcard .idle .big{font-size:26px}
 .lcard .heard{font-size:12px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcard .tpq{font-size:13px;margin-bottom:4px}
@@ -102,3 +102,6 @@ ul.tp.sub li{font-size:calc(var(--lfs) * .75);font-weight:500}
 .lspace{height:78px}
 #lcap[hidden]{display:none}
 .lcard .tpq{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lstat{margin:0 0 6px;padding:6px 10px;border-radius:10px;background:#142026;border:1px solid var(--line);font-size:14px;font-weight:700;color:var(--mut);min-height:34px;overflow-wrap:anywhere}.lstat.heard{color:#fff;border-color:var(--am)}.lstat.ok{color:#04130c;background:var(--em);border-color:var(--em)}.lstat.err{color:#fff;background:#7f1d1d;border-color:#ef4444}.lstat.skip{color:var(--am)}
+.lhead{flex-wrap:nowrap;margin:0 0 4px}.lhead .pill{font-size:11px;padding:3px 8px;white-space:nowrap}
+.lstat{padding:4px 10px;font-size:13px;min-height:28px;margin:0 0 4px}
