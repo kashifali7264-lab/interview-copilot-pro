@@ -67,7 +67,7 @@ function interviewQ(raw, loose) {
 function questionish(t) { return /\?\s*$|\b(what|how|why|when|where|which|who|can you|could you|do you|did you|have you|are you|is there|tell me|explain|describe|difference|walk me|define|give me|would you)\b/i.test(t); }
 
 /* ---------- state ---------- */
-var L = { errs: [], capIdx: 0, capLen: 0, curLen: 0, capText: '', stat: '', listening: false, ctx: null, stream: null, an: null, tbuf: null, fbuf: null, tick: null, rec: null, frames: [], boundary: 0, card: null, prev: null, log: [], hearing: '', maxDb: -120, t0: 0, wl: null, enrolling: false, cls: 'quiet', db: -120, force: false, tapStart: false, oneShot: false, lastFinal: null, blind: false, recActive: false, recStarting: false, lastEnd: 0, restarts: 0, rst: [], wd: null, autoSwitched: false };
+var L = { heardSound: false, diag: false, diagDone: false, audioOn: false, pctx: null, errs: [], capIdx: 0, capLen: 0, curLen: 0, capText: '', stat: '', listening: false, ctx: null, stream: null, an: null, tbuf: null, fbuf: null, tick: null, rec: null, frames: [], boundary: 0, card: null, prev: null, log: [], hearing: '', maxDb: -120, t0: 0, wl: null, enrolling: false, cls: 'quiet', db: -120, force: false, tapStart: false, oneShot: false, lastFinal: null, blind: false, recActive: false, recStarting: false, lastEnd: 0, restarts: 0, rst: [], wd: null, autoSwitched: false };
 I.busy = function () { return L.listening || L.enrolling; };
 function now() { return performance.now(); }
 
@@ -128,9 +128,64 @@ function tickFrame() {
 /* ---------- speech recognition ---------- */
 function recStatus() {
   var tap = LS().mode === 'tap', p = $('#lrec'), c = $('#lcard');
-  if (p) { p.textContent = !L.listening ? 'mic off' : L.recActive ? '🎙 mic ready' : tap ? '🔇 mic off · tap 🎯' : '↻ reconnecting'; p.className = 'pill ' + (!L.listening ? '' : L.recActive ? 'hit' : 'amberp'); }
+  if (p) { p.textContent = !L.listening ? 'mic off' : L.recActive ? (L.audioOn ? '🎙 mic open' : '🎙 engine on') : tap ? '🔇 mic off · tap 🎯' : '↻ reconnecting'; p.className = 'pill ' + (!L.listening ? '' : L.recActive ? 'hit' : 'amberp'); }
   if (c) { c.classList.toggle('gap', L.listening && !tap && !L.recActive); c.classList.toggle('armed', L.listening && L.recActive); }
+  var ft = $('#lfilt'); if (ft && tap) { ft.textContent = 'no voice filter (Tap)'; ft.className = 'pill'; }
+  var dd = $('#ldb'); if (dd && tap && !L.diag && !/probe|mic:/.test(dd.textContent)) dd.textContent = 'meter n/a (Tap)';
   var rc = $('#lrst'); if (rc) rc.textContent = 'Mic restarts this session: ' + L.restarts;
+}
+/* ---------- mic diagnostics: name the exact cause instead of staying on "Listening…" ---------- */
+async function probeMic(ms) {
+  var out = { err: null, db: -120, state: '' }, st = null;
+  try {
+    st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    var AC = window.AudioContext || window.webkitAudioContext; L.pctx = L.pctx || new AC();
+    if (L.pctx.state === 'suspended') { try { await L.pctx.resume(); } catch (e) { } }
+    out.state = L.pctx.state;
+    var src = L.pctx.createMediaStreamSource(st), an = L.pctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    var buf = new Float32Array(an.fftSize), t0 = now(), mx = -120;
+    while (now() - t0 < ms) { await new Promise(function (r) { setTimeout(r, 60); }); an.getFloatTimeDomainData(buf); var d = dbOf(buf); if (d > mx) mx = d; }
+    out.db = mx; try { src.disconnect(); } catch (e) { }
+  } catch (e) { out.err = (e && e.name) || 'Error'; }
+  try { st && st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+  return out;
+}
+function verdict(p) {
+  var db = Math.round(p.db);
+  if (navigator.onLine === false) return 'No internet: Chrome speech recognition needs a connection.';
+  if (p.err === 'NotAllowedError' || p.err === 'SecurityError') return 'Microphone permission is BLOCKED for this app. Chrome ⋮ → Settings → Site settings → Microphone → Allow.';
+  if (p.err === 'NotReadableError' || p.err === 'AbortError' || p.err === 'TrackStartError') return 'The microphone is HELD by another app (call or video app). Android lets one app use the mic at a time.';
+  if (p.err === 'NotFoundError') return 'No microphone found on this device.';
+  if (p.err) return 'Mic error: ' + p.err + '.';
+  if (p.state && p.state !== 'running') return 'Chrome suspended the audio engine (' + p.state + '). Tap 🎯 again.';
+  if (db < -90) return 'Phone mic delivers pure SILENCE (' + db + ' dB): the call app or Android has taken the mic, or the call is muted. Use speakerphone and check the call is not muted.';
+  if (db < -60) return 'Mic is open but very QUIET (' + db + ' dB): raise the call volume and use speakerphone.';
+  return 'Mic hears sound (' + db + ' dB) but the speech service returned no text: check internet and Chrome speech service, then tap 🎯 again.';
+}
+function armDiag() {
+  clearTimeout(L.diagT); L.heardSound = false;
+  L.diagT = setTimeout(diagnoseSilence, 3000);
+}
+async function diagnoseSilence() {
+  if (!L.capturing || L.heardSound || L.diag) return;
+  L.diag = true;
+  try {
+    if (!L.recActive && !L.recStarting) setStat('Speech engine did not start. Checking the phone mic…', 'err');
+    else setStat('No sound reached the speech engine in 3 s. Checking the phone mic…', 'err');
+    try { L.rec && L.rec.stop(); } catch (e) { }
+    var p = await probeMic(700), msg = verdict(p);
+    var d = $('#ldb'); if (d) d.textContent = p.err ? 'mic: ' + p.err : 'probe ' + Math.round(p.db) + ' dB';
+    if (!p.err && p.db >= -60 && navigator.onLine !== false && (!p.state || p.state === 'running')) { LS(); I.S().live.single = true; I.save(); msg += ' Switched to single-utterance recognition: ask again.'; }
+    L.lastDiag = msg; if (L.capturing) setStat(msg, 'err');
+  } finally { L.diag = false; L.recActive = false; L.recStarting = false; }
+  if (L.capturing) { L.diagDone = true; startRec(); }
+}
+async function micCheck() {
+  if (L.capturing || L.diag) { I.toast('Finish the capture first'); return; }
+  setStat('Mic check: play the call or speak for 3 seconds…', 'heard');
+  var p = await probeMic(3000), d = $('#ldb'); if (d) d.textContent = p.err ? 'mic: ' + p.err : 'probe ' + Math.round(p.db) + ' dB';
+  var bad = p.err || (p.state && p.state !== 'running') || p.db < -60 || navigator.onLine === false;
+  setStat((bad ? '✖ ' : '✔ ') + (bad ? verdict(p) : 'Mic check OK: the phone mic hears sound (' + Math.round(p.db) + ' dB). Speech recognition needs Chrome to give it the same mic during 🎯.'), bad ? 'err' : 'ok');
 }
 function setStat(msg, cls) { L.stat = msg; var e = $('#lstat'); if (e) { e.textContent = msg; e.className = 'lstat ' + (cls || ''); } }
 function head(t, n) { var w = t.split(/\s+/); return w.slice(0, n || 8).join(' ') + (w.length > (n || 8) ? '…' : ''); }
@@ -151,7 +206,7 @@ function commitCapture(why) {
   clearTimeout(L.silT);
   var text = (L.capText || '').trim();
   try {
-    if (!text) { if (why === 'timeout' || why === 'giveup') { endCapture(); setStat('Nothing heard from the phone mic (' + (L.errs.length ? L.errs.join(', ') : 'no text returned') + '). Tap 🎯 and retry; keep the call on speakerphone.', 'err'); } return; }
+    if (!text) { if (why === 'timeout' || why === 'giveup') { endCapture(); setStat(L.lastDiag ? L.lastDiag : 'Nothing heard from the phone mic (' + (L.errs.length ? L.errs.join(', ') : 'no text returned') + '). Tap 🎯 and retry; keep the call on speakerphone.', 'err'); } return; }
     var f = interviewQ(text, true);
     if (!f.ok) { addLog('unclear', text, 'ignored: ' + f.why); L.capIdx = L.capLen; L.capText = ''; setStat('Skipped (' + f.why + '): “' + head(text, 6) + '” — still listening', 'skip'); var h = $('#lhear'); if (h) h.textContent = ''; return; }
     setStat('Generating answer…', 'heard'); L.hearing = ''; L.lastFinal = { text: text, t: now() };
@@ -165,10 +220,14 @@ function startRec() {
   if (L.recActive || L.recStarting) return;
   var R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) { I.toast('Speech recognition not supported here. Use the manual box or chips.'); return; }
-  var r = L.rec = new R(); r.lang = LS().lang; r.continuous = true; r.interimResults = true;
-  r.onstart = function () { L.recActive = true; L.recStarting = false; L.curLen = 0; if (L.capturing) { L.capIdx = 0; L.capText = ''; setStat('Listening… ask or let the interviewer speak', 'heard'); } recStatus(); };
+  var r = L.rec = new R(); r.lang = LS().lang; r.continuous = !LS().single; r.interimResults = true;
+  r.onaudiostart = function () { L.audioOn = true; if (L.capturing && !L.heardSound && !L.lastDiag) setStat('Mic open. Listening… ask or let the interviewer speak', 'heard'); var p = $('#lrec'); if (p && L.listening) p.textContent = '🎙 mic open'; };
+  r.onsoundstart = function () { L.heardSound = true; clearTimeout(L.diagT); var c = $('#lcls'); if (c) { c.textContent = 'SOUND'; c.className = 'pill hit'; } };
+  r.onspeechstart = function () { L.heardSound = true; clearTimeout(L.diagT); var c = $('#lcls'); if (c) { c.textContent = 'SPEECH'; c.className = 'pill hit'; } if (L.capturing) setStat('Speech detected… transcribing', 'heard'); };
+  r.onsoundend = r.onspeechend = function () { var c = $('#lcls'); if (c && !L.blind) { c.textContent = 'quiet'; c.className = 'pill'; } };
+  r.onstart = function () { L.recActive = true; L.recStarting = false; L.curLen = 0; if (L.capturing) { L.capIdx = 0; L.capText = ''; if (!L.lastDiag) setStat('Listening… ask or let the interviewer speak', 'heard'); } recStatus(); };
   r.onresult = function (ev) {
-    L.recActive = true; L.curLen = ev.results.length;
+    L.recActive = true; L.curLen = ev.results.length; L.heardSound = true; clearTimeout(L.diagT);
     if (L.capturing) { capResult(ev); return; }
     for (var i = ev.resultIndex; i < ev.results.length; i++) {
       var tx = ev.results[i][0].transcript.trim();
@@ -184,6 +243,7 @@ function startRec() {
   };
   r.onend = function () {
     L.recActive = false; L.recStarting = false; L.lastEnd = now(); L.restarts++;
+    if (L.diag) return;
     if (L.capturing) { commitCapture('end'); if (L.capturing && L.rec === r) { setStat('Mic restarted, still listening…', 'heard'); setTimeout(function () { if (L.capturing && !L.recActive) startRec(); }, 120); } recStatus(); return; }
     flushInterim();
     var t = now(); L.rst.push(t); L.rst = L.rst.filter(function (x) { return t - x < 60000; });
@@ -266,6 +326,7 @@ async function start() {
   if (!tap && I.S().owner) { try { L.a = await openAudio(); } catch (e) { I.toast('Microphone blocked or busy'); L.a = null; } }
   L.listening = true; L.frames = []; L.boundary = now(); L.t0 = now(); L.maxDb = -120; L.blind = false; L.lastFinal = null; L.restarts = 0; L.rst = []; L.autoSwitched = false; var nn = $('#lnote'); if (nn) nn.textContent = '';
   if (L.a) L.tick = setInterval(tickFrame, 50);
+  if (L.a) setTimeout(function () { if (L.a && L.a.ctx && L.a.ctx.state !== 'running') setStat('Audio analyser is suspended by Chrome, so the voice filter cannot hear. Tap Call Mode again.', 'err'); }, 900);
   clearInterval(L.wd); L.wd = setInterval(watchdog, 1500);
   if (!tap || L.capturing) startRec();
   if (LS().wake) wakeOn();
@@ -275,20 +336,21 @@ function stop() {
   L.listening = false; clearInterval(L.tick); L.tick = null; clearInterval(L.wd); L.wd = null; L.oneShot = false;
   try { L.rec && (L.rec.onend = null, L.rec.stop()); } catch (e) { } L.rec = null;
   if (L.a) { closeAudio(L.a); L.a = null; }
-  clearTimeout(L.capT); clearTimeout(L.silT); L.capturing = false; L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
+  clearTimeout(L.capT); clearTimeout(L.silT); clearTimeout(L.diagT); L.capturing = false; L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (I.pendingReload) location.reload();
 }
 function endCapture() {
-  clearTimeout(L.capT); clearTimeout(L.silT); L.capturing = false; L.force = false; var ts = L.tapStart, os = L.oneShot; L.tapStart = false; L.oneShot = false;
+  clearTimeout(L.capT); clearTimeout(L.silT); clearTimeout(L.diagT); L.capturing = false; L.force = false; var ts = L.tapStart, os = L.oneShot; L.tapStart = false; L.oneShot = false;
   if (ts) stop(); else if (os) { try { L.rec && L.rec.stop(); } catch (e) { } }
   setBtn(); recStatus();
 }
 async function hearOne() {
   if (L.capturing) { endCapture(); setStat('Capture stopped.', 'skip'); return; }
-  L.force = false; L.capturing = true; L.capText = ''; L.capIdx = L.curLen || 0; L.errs = []; vib();
+  L.force = false; L.capturing = true; L.capText = ''; L.capIdx = L.curLen || 0; L.errs = []; L.lastDiag = ''; vib();
   clearTimeout(L.capT); L.capT = setTimeout(function () { commitCapture('timeout'); }, 20000);
-  setStat('Starting mic…', 'heard');
+  setStat('Starting mic…', 'heard'); L.diagDone = false; L.audioOn = false; L.heardSound = false; clearTimeout(L.diagT); L.diagT = setTimeout(diagnoseSilence, 3000);
+  if (L.pctx && L.pctx.state === 'suspended') { try { L.pctx.resume(); } catch (e) { } } else if (!L.pctx) { try { var AC0 = window.AudioContext || window.webkitAudioContext; L.pctx = new AC0(); L.pctx.resume(); } catch (e) { } }
   if (!L.listening) { L.tapStart = true; await start(); setBtn(); return; }
   L.oneShot = LS().mode === 'tap';
   if (!L.recActive) { L.recStarting = false; startRec(); } else { setStat('Listening… ask or let the interviewer speak', 'heard'); }
@@ -350,6 +412,7 @@ function render() {
     '<div class="lspace"></div>' +
     '<details class="card"><summary>Split-screen video call guide (Android)</summary><ol class="small guide"><li>Join your Zoom, Teams, WhatsApp or Meet call first and let your camera start.</li><li>Open Recents (gesture: swipe up and hold; 3-button: square). Tap the call app icon at the top of its card, choose <b>Split screen</b> (Samsung: <b>Open in split screen view</b>).</li><li>Pick <b>Interview Co-Pilot Pro</b> for the other half. Drag the divider so the call has the top and this app about 40% of the height.</li><li>Tap <b>Start Call Mode</b> once. For each question tap <b>🎯 Hear ONE question</b>. Keep the call on speakerphone.</li><li>This app never uses the camera. It opens the mic only during 🎯 and closes it right after the answer appears.</li></ol><p class="mut small"><b>Check once before the real interview:</b> (a) your call app keeps its camera running while this half has focus; (b) the interviewer still hears you normally after a 🎯 capture, because Android can give the mic to one app at a time; (c) the interviewer&#39;s voice stays audible while 🎯 is listening; (d) the call app does not switch to picture-in-picture or pause video when you tap here. If any check fails, tell me which app and phone model.</p></details>' +
     '<details class="card"><summary>Call settings &amp; owner voice</summary>' +
+    '<button class="btn w100 mt10" id="lmic">🔧 Mic check (3 s): play the call or speak</button>' +
     '<div id="lenr"></div><div class="row wrap mt10"><button class="btn am" id="lenroll">🎙 Enroll Owner Voice (Ignore Me)</button><button class="btn sm" id="lenclr">Remove profile</button></div>' +
     '<label class="mut" for="lgateS">Noise gate (reject fan, AC, room): <b id="lgv"></b> dB</label><input type="range" id="lgateS" min="-70" max="-25" step="1">' +
     '<label class="mut" for="lsens">Ignore-me sensitivity: <b id="lsv"></b> (higher ignores more of your own voice)</label><input type="range" id="lsens" min="1" max="10" step="1">' +
@@ -376,6 +439,7 @@ function render() {
   $('#lman').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lmango').click(); });
   $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); var a = e.target.closest('[data-ans]'); if (a && L.log[+a.dataset.ans]) ask(L.log[+a.dataset.ans].text, 'manual override'); });
   $('#lhear1').addEventListener('click', hearOne);
+  $('#lmic').addEventListener('click', micCheck);
   $('#lenroll').addEventListener('click', enroll);
   $('#lenclr').addEventListener('click', function () { I.S().owner = null; I.save(); refreshProfile(); I.toast('Profile removed'); });
   upd(); refreshProfile(); renderCard(); renderLog(); setBtn(); recStatus();
