@@ -20,7 +20,7 @@ function cvUrFor(t) {
   });
   return out.filter(Boolean).map(function (u) { return urHtml(u); }).join('');
 }
-function tState(n) { return (S.tools && S.tools[n]) || 'fam'; }
+function tState(n) { return (S.tools && S.tools[n]) || ((KB.toolsDoc || []).indexOf(n) >= 0 ? 'fam' : 'no'); }
 function toolsText() {
   var used = [], fam = [];
   (KB.tools || []).forEach(function (g) { g.items.forEach(function (n) { var st = tState(n); if (st === 'used') used.push(n); else if (st === 'fam') fam.push(n); }); });

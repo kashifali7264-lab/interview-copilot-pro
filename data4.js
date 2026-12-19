@@ -6,6 +6,8 @@ K.cvDefaults.gap = "After my diploma (2010-2013) I spent two years building a ha
 K.cvUr.gap = "ڈپلومہ (2010-2013) کے بعد میں نے دو سال عملی تکنیکی بنیاد بنانے اور انجینئرنگ داخلے کی تیاری میں لگائے، پھر Indus University سے B.Tech Electronics (2015-2019) مکمل کی۔ اسی عملی بنیاد کی وجہ سے میں ڈگری کے بعد جلد سائٹ کے کام میں آ گیا۔";
 delete K.cvDefaults.systems; delete K.cvUr.systems;
 
+/* Only generic instruments documented in the Q&A sheet default to familiar; brands stay unclaimed until Kashi taps them. */
+K.toolsDoc = ["Fluke Versiv Cat6A tester", "Megger insulation tester", "OTDR / OLTS", "Multimeter"];
 K.tools = [
   { g: "Fire alarm panels", items: ["Honeywell", "Notifier", "Simplex"] },
   { g: "IP CCTV / VMS", items: ["Hikvision", "Axis", "Milestone"] },

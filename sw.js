@@ -1,4 +1,4 @@
-const VERSION = 'icp-v2.4.0';
+const VERSION = 'icp-v2.4.1';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'data2.js', 'data3.js', 'data4.js', 'live.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {
