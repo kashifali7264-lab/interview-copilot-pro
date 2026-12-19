@@ -20,7 +20,7 @@ function buildIndex() {
   });
   KB.star.forEach(function (x, i) { IDX.push({ id: 'star' + i, q: x.t, quick: ['Use STAR: Situation, Task, Action (what YOU did), Result (a number).', 'Keep it under 90 seconds.', 'Pick a true example from the CV tab.'], deep: 'Situation: one sentence of context. Task: your responsibility. Action: 2 or 3 specific steps with standards or values. Result: measurable outcome plus what you learned.', ur: null, cat: 'STAR', tags: x.kw.join(' ') + ' behavioral time example experience situation' }); });
 }
-var MINS = 16;
+var MINS = 16, MINI = 13;
 var STOP = 'explain describe experience work working the a an and or of to in on for with is are was were be do does did you your me my we i it this that what how why when where which can could would should please tell about give any have has had from at as by'.split(' ');
 var ALIAS = [[/\be\.? ?o\.? ?l\b|end of line|end-of-line/g, 'eol'], [/\bn\.? ?f\.? ?p\.? ?a\.?\b/g, 'nfpa'], [/\bp\.? ?l\.? ?c\.?\b/g, 'plc'], [/\bd\.? ?c\.? ?s\.?\b/g, 'dcs'], [/\bn\.? ?c\.? ?r\.?\b|non[- ]?conformance|non[- ]?conformity/g, 'ncr'], [/\bi\.? ?t\.? ?p\.?\b|inspection (and|&) test plan/g, 'itp'], [/\bw\.? ?i\.? ?r\.?\b/g, 'wir'], [/\bm\.? ?i\.? ?r\.?\b/g, 'mir'], [/\bm\.? ?a\.? ?r\.?\b/g, 'mar'], [/\bc\.? ?c\.? ?t\.? ?v\.?\b/g, 'cctv'], [/\bf\.? ?a\.? ?c\.? ?p\.?\b/g, 'facp'], [/\bi\.? ?r\b test|insulation resistance|\bmega ?ohm|meg(g)?er/g, 'megger ir insulation'], [/four (to|-) ?twenty|4 ?(to|-) ?20/g, '4-20'], [/\bclass (a|b)\b/g, 'class $1'], [/\bsaudi aramco\b/g, 'aramco'], [/\bred sea steel\b/g, 'red sea steel'], [/\bhold point\b|\bwitness point\b/g, 'hold witness itp']];
 function norm(s) { s = ' ' + s.toLowerCase().replace(/[^a-z0-9\-\.\? ]/g, ' ') + ' '; ALIAS.forEach(function (a) { s = s.replace(a[0], a[1]); }); return s; }
@@ -277,7 +277,7 @@ function capResult(ev) {
 function instant(text) {
   if (text.split(/\s+/).length < 2) return;
   if (!interviewQ(text).ok) return;
-  var m = match(text), b = m[0]; if (!b || b.s < MINS) return;
+  var m = match(text), b = m[0]; if (!b || b.s < MINI) return;
   var cur = L.liveShown && L.card && L.card.kind === 'match' ? L.card : null;
   if (cur && cur.item.id === b.it.id) { if (cur.heard !== text) { cur.heard = text; var h = $('#lcard .heard'); if (h) h.textContent = 'Interviewer: “' + text + '”'; } return; }
   if (cur && b.s < cur.score + 3) return;
@@ -379,6 +379,37 @@ function ask(text, info) {
   renderCard(); vib();
 }
 function vib() { if (navigator.vibrate) navigator.vibrate(30); }
+function qprep() { IDX.forEach(function (it) { if (it._qw) return; var sp = function (x) { return String(x || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); }; it._qw = { id: sp(it.id), q: sp(it.q), t: sp(it.tags), s: (it.id + ' ' + it.q + ' ' + it.tags).toLowerCase() }; }); }
+function qfind(raw) {
+  var q = raw.toLowerCase().replace(/[^a-z0-9\s\-]/g, ' ').replace(/\s+/g, ' ').trim(); if (q.length < 2) return [];
+  if (!IDX || !DF) prep(); qprep();
+  var words = q.split(' ');
+  if (words.length >= 3) { var m = match(raw).filter(function (x) { return !/^rq:|^star\d/.test(x.it.id); }); if (m[0] && m[0].s >= MINS) return m.slice(0, 6).map(function (x) { return x.it; }); }
+  var out = [];
+  IDX.forEach(function (it) {
+    if (/^rq:|^star\d/.test(it.id)) return;
+    var w = it._qw, s = 0, ok = true;
+    for (var i = 0; i < words.length; i++) {
+      var x = words[i], v = 0;
+      if (w.id.some(function (a) { return a.indexOf(x) === 0; })) v = 9;
+      if (w.t.some(function (a) { return a === x; })) v = Math.max(v, 8); else if (w.t.some(function (a) { return a.indexOf(x) === 0; })) v = Math.max(v, 6);
+      if (w.q.some(function (a) { return a.indexOf(x) === 0; })) v = Math.max(v, 5);
+      if (!v && x.length >= 3 && w.s.indexOf(x) > -1) v = 2;
+      if (!v) { ok = false; break; } s += v;
+    }
+    if (ok) out.push({ it: it, s: s + (it.say ? 1 : 0) });
+  });
+  out.sort(function (a, b) { return b.s - a.s; });
+  return out.slice(0, 6).map(function (x) { return x.it; });
+}
+function searchNow(v) {
+  v = (v || '').trim(); if (v.length < 2) return;
+  var r = qfind(v);
+  if (!r.length) { setStat('No topic for “' + v + '”. Try another word.', 'skip'); return; }
+  if (!(L.card && L.card.search)) L.prev = L.card;
+  L.card = { kind: 'match', item: r[0], heard: '', alts: r.slice(1, 6), search: true };
+  renderCard(); setStat('⚡ ' + r[0].q.slice(0, 70), 'ok');
+}
 function pick(id) { if (!IDX || !DF) prep(); var it = IDX.filter(function (x) { return x.id === id; })[0]; if (!it) return; L.prev = L.card; L.card = { kind: 'match', item: it, heard: '', alts: [] }; renderCard(); }
 function renderCard() {
   var el = $('#lcard'); if (!el) return; var c = L.card;
@@ -394,10 +425,10 @@ function renderCard() {
   var it = c.item;
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
     '<div class="tpq">' + (c.near ? 'Closest topic: ' : '') + esc(it.q) + '</div>' +
-    (it.say ? '<div class="say"><span>SAY FIRST</span>' + esc(fill(it.say)) + '</div>' : '') +
-    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
-    (it.ur ? I.urHtml(it.ur) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
-    '<details class="deepd"><summary>More: extra points &amp; deep dive</summary>' + (it.quick.length > 3 ? '<ul class="tp sub keep">' + it.quick.slice(3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(fill(it.deep)) + '</p></details>' +
+    I.sayHtml(it) +
+    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 4).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
+    (it.ur ? I.urHtml(it.ur, true) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
+    '<details class="deepd"><summary>More: deep dive</summary>' + (it.quick.length > 4 ? '<ul class="tp sub keep">' + it.quick.slice(4).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(fill(it.deep)) + '</p></details>' +
     (alts ? '<div class="mut">Other likely topics</div><div class="chips wrapc">' + alts + '</div>' : '');
   el.scrollTop = 0;
 }
@@ -487,16 +518,17 @@ function render() {
     '<div class="row wrap lhead"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lrec">mic off</span><span class="pill" id="lcap"></span></div>' +
     '<div class="lbar">' +
     '<div id="lstat" class="lstat" role="status" aria-live="polite">' + (LS().preOk && Date.now() - (LS().preAt || 0) < 43200000 ? 'Ready ✔ Tap 🎯 as the question starts.' : '⚠ Run ✅ Pre-check (below) before the call.') + '</div>' +
+    '<div class="lsrch"><input id="lq" type="search" inputmode="search" placeholder="⚡ Instant search: type 2 letters (eo, ir, ncr, wir, sal…)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Instant search"><button class="btn" id="lqx" hidden>✕</button></div>' +
     '<div class="lctl"><button class="btn pri" id="lgo">▶ Start Call Mode</button><button class="btn am" id="lhear1">🎯 Hear ONE question</button><button class="btn" id="lclr">Next / Clear</button></div>' +
     '</div>' +
     '<div id="lcard" class="lcard"></div>' +
+    '<div class="lchips"><div class="mut">HR &amp; negotiation</div><div class="chips wrapc">' + [['cv-pitch', 'About me'], ['hr-sal-current', 'Salary now'], ['hr-sal-expected', 'Expected salary'], ['hr-negotiate', 'Negotiate'], ['cv-why-leave', 'Why leave'], ['hr-notice', 'Notice / Iqama'], ['hr-relocate', 'Relocate'], ['hr-licence', 'Licence'], ['cv-strength-weak', 'Strength / weakness'], ['hr-pressure', 'Pressure'], ['hr-conflict', 'Conflict'], ['hr-5yrs', '5 years'], ['hr-hire-you', 'Why hire you'], ['hr-questions-for-us', 'Ask them'], ['star-ncr', 'STAR NCR'], ['star-pushback', 'STAR pushback'], ['star-fault', 'STAR fault'], ['cv-gap', 'Gap']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="mut">Technical &amp; QA/QC</div><div class="chips wrapc">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['loop-check', 'Loop check'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['sub-wir', 'WIR'], ['mar-mir', 'MAR / MIR'], ['off-ir-fir', 'RFA / IR / FIR'], ['off-incr', 'INCR'], ['c4-fiber', 'Fibre'], ['c4-cat6', 'Cat6A'], ['c4-poe-net', 'PoE / VLAN'], ['c4-perimeter', 'Access'], ['c4-pava-sti', 'PA / STI'], ['c4-hcis', 'HCIS'], ['c4-fire-sca', 'Civil Defense'], ['site-containment-fill', 'Tray fill'], ['site-bonding', 'Earthing'], ['site-wah', 'Height'], ['sub-handover', 'Dossier']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     banner +
     '<div class="mut small lhint"><b>Call Mode</b> keeps the screen awake with the mic OFF. <b>🎯</b> opens the mic for ONE question, then closes it so the call audio is never held.</div>' +
     '<div class="mut small" id="lhear"></div><div class="mut small amber" id="lnote"></div>' +
     '<div class="row wrap"><span class="pill" id="lprof"></span><span class="pill" id="lfilt">filter off</span><span class="pill" id="lcls">quiet</span><span class="pill" id="ldb">-- dB</span></div><div class="meter"><div id="lvl"></div><i id="lgate"></i></div>' +
     '<div class="row wrap mt10"><button class="btn sm" id="lprev">↩ Previous answer</button><button class="btn sm" id="lwake">📌 Pin screen awake</button></div>' +
-    '<div class="card mt10"><span class="tag">Interviewer asked something? (manual)</span><div class="row"><input id="lman" type="text" placeholder="Type the question…" autocomplete="off" enterkeyhint="go"><button class="btn pri" id="lmango">Show</button></div>' +
-    '<div class="chips wrapc">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['loop-check', 'Loop check'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['sub-wir', 'WIR'], ['mar-mir', 'MAR/MIR'], ['c4-fiber', 'Fibre'], ['c4-cat6', 'Cat6A'], ['c4-poe-net', 'PoE/VLAN'], ['c4-perimeter', 'Access'], ['c4-pava-sti', 'PA/STI'], ['c4-hcis', 'HCIS'], ['c4-fire-sca', 'Civil Defense'], ['sub-handover', 'Dossier'], ['cv-pitch', 'About me'], ['cv-why-qc', 'Why QC'], ['cv-gap', 'Gap']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+    '<div class="card mt10"><span class="tag">Interviewer asked something? (manual)</span><div class="row"><input id="lman" type="text" placeholder="Type the question…" autocomplete="off" enterkeyhint="go"><button class="btn pri" id="lmango">Show</button></div></div>' +
     '<div class="card"><span class="tag">Heard</span><div id="llog"></div></div>' +
     '<div class="lspace"></div>' +
     '<details class="card" id="lpd"><summary>✅ Pre-interview check · Redmi Note 14 Pro+ · HyperOS 3 · Android 16</summary><button class="btn pri w100 mt10" id="lprego">Run all checks (about 10 s): play the call or speak</button><div id="lpre"></div><div class="mut small mt10"><b>Do these once, tick them off:</b> (menu names can differ slightly on HyperOS 3)</div>' + HXCHK.map(function (c) { return '<label class="row chk"><input type="checkbox" data-chk="' + c[0] + '"' + ((LS().chk || {})[c[0]] ? ' checked' : '') + '> <span>' + c[1] + '</span></label>'; }).join('') + '<p class="mut small">Android lets only one app receive microphone audio at a time (the app in focus or the call can win). That is why the mic opens only during 🎯 and why you must test your own call app here first.</p></details>' +
@@ -529,6 +561,9 @@ function render() {
   $('#lman').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lmango').click(); });
   $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); var a = e.target.closest('[data-ans]'); if (a && L.log[+a.dataset.ans]) ask(L.log[+a.dataset.ans].text, 'manual override'); });
   $('#lhear1').addEventListener('click', hearOne);
+  $('#lq').addEventListener('input', function () { $('#lqx').hidden = !this.value; searchNow(this.value); });
+  $('#lq').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+  $('#lqx').addEventListener('click', function () { var q = $('#lq'); q.value = ''; this.hidden = true; if (L.card && L.card.search) { L.card = L.prev || null; renderCard(); } setStat('Ready. Tap 🎯 as the question starts.', ''); });
   $('#lmic').addEventListener('click', micCheck);
   $('#lprego').addEventListener('click', preflight);
   $('#lpd').addEventListener('change', function (e) { var c = e.target.closest('[data-chk]'); if (c) { LS(); var k = I.S().live.chk = I.S().live.chk || {}; k[c.dataset.chk] = c.checked; I.save(); } });

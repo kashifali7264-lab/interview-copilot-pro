@@ -8,7 +8,9 @@ function seedCV() { var D = (KB.cvDefaults || {}); S.cv = S.cv || {}; var ch = f
 function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEF); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Storage full or blocked'); } }
 function fill(t) { return String(t).replace(/\[\[(\w+)\]\]/g, function (m, k) { var v = k === 'sce' ? sceText() : k === 'systems' ? sysText() : (S.cv && S.cv[k]); return v && v.trim() ? v.trim() : '⟦add in CV tab⟧'; }); }
-function urHtml(u) { var p = String(u).split('۔').map(function (x) { return x.trim(); }).filter(Boolean); return '<div class="ur"><ul class="urul">' + p.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }
+function urSplit(u) { return String(u || '').split('۔').map(function (x) { return x.trim(); }).filter(Boolean); }
+function sayHtml(t) { var en = t.say !== undefined ? t.say : (KB.say && KB.say[t.id]), u = t.ur ? urSplit(t.ur)[0] : ''; if (!en && !u) return ''; return '<div class="say"><span>SAY FIRST</span>' + (en ? '<div class="sen">' + esc(fill(en)) + '</div>' : '') + (u ? '<div class="sur">' + esc(u) + '۔</div>' : '') + '</div>'; }
+function urHtml(u, skip) { var p = urSplit(u); if (skip) p = p.slice(1); if (!p.length) return ''; return '<div class="ur"><ul class="urul">' + p.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }
 function cvUrFor(t) {
   if (t.cat !== 'CV' || !KB.cvUr) return '';
   var keys = {}; (t.quick.join(' ') + ' ' + t.deep).replace(/\[\[(\w+)\]\]/g, function (m, k) { keys[k] = 1; });
@@ -114,8 +116,8 @@ function score(t, q) {
 function topicCard(t, open) {
   var saved = S.saved.indexOf(t.id) > -1, weak = S.weak.indexOf(t.id) > -1;
   return '<article class="card hl" data-id="' + t.id + '"><span class="tag">' + esc(t.cat) + '</span><h3 class="qen">' + esc(t.q) + '</h3>' +
-    ((KB.say && KB.say[t.id]) ? '<div class="say"><span>SAY FIRST</span>' + esc(fill(KB.say[t.id])) + '</div>' : '') + '<div class="quick"><div class="lbl">QUICK-SPEAK · about 15 seconds</div><ul>' + t.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul></div>' +
-    urHtml(t.ur) + cvUrFor(t) +
+    sayHtml(t) + '<div class="quick"><div class="lbl">ANSWER POINTS · about 30 seconds</div><ul>' + t.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul></div>' +
+    urHtml(t.ur, true) + cvUrFor(t) +
     '<div class="deep' + (open ? ' open' : '') + '"><div class="tag">Deep technical explanation</div><p>' + esc(fill(t.deep)) + '</p></div>' +
     '<div class="row wrap"><button class="btn sm" data-act="deep">' + (open ? 'Hide' : 'Deep dive') + '</button>' +
     '<button class="btn sm" data-act="speak">🔊 Speak</button>' +
@@ -323,7 +325,7 @@ function renderCV() {
   $('#cvsave').addEventListener('click', function () { document.querySelectorAll('[data-cv]').forEach(function (e) { S.cv[e.dataset.cv] = e.value; }); sceRead(); S.sysCustom = $('#sysc').value; save(); toast('Saved'); vib(); renderCV(); });
 }
 
-var ICP = window.ICP = { S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, urHtml: urHtml, cvUrFor: cvUrFor, score: score };
+var ICP = window.ICP = { sayHtml: sayHtml, S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, urHtml: urHtml, cvUrFor: cvUrFor, score: score };
 ICP.TABNAMES = ['live', 'copilot', 'mock', 'vault', 'cv', 'saved'];
 window.addEventListener('load', function () {
   seedCV(); applyLang(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
