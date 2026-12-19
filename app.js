@@ -305,7 +305,7 @@ function show(t) {
 }
 $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { show(b.dataset.tab); vib(); } });
 /* ---------- CV defense tab ---------- */
-var CVF = [['ex1', 'Red Sea Steel: fire alarm pre-commissioning and C&E testing'], ['ex2', 'One real achievement or result (a defect caught, NCR closed, time saved)'], ['ex3', 'MOBCO / KAUST Hotel: cabling and coordination work you did'], ['ex5', 'MOBCO / KAUST Hotel: CCTV, access control, PoE, fire alarm interface work'], ['ex4', 'Red Sea Steel: WIR / MAR / MIR / NCR discipline'], ['gap', 'Honest reason for the 2013-2015 gap']];
+var CVF = [['ex1', 'Red Sea Steel: fire alarm pre-commissioning and C&E testing'], ['ex2', 'One real achievement or result (a defect caught, NCR closed, time saved)'], ['ex3', 'MOBCO / KAUST Hotel: cabling and coordination work you did'], ['ex5', 'MOBCO / KAUST Hotel: CCTV, access control, PoE, fire alarm interface work'], ['ex4', 'Red Sea Steel: WIR / MAR / MIR / NCR discipline'], ['gap', 'Honest reason for the 2013-2015 gap'], ['lic', 'Saudi driving licence: your exact status (valid Saudi licence / home-country licence only / none)'], ['mob', 'Relocation / mobility within KSA: your real position'], ['weak', 'Your real weakness and the fix you are making']];
 function renderCV() {
   var items = KB.topics.filter(function (t) { return t.cat === 'CV'; }), P = KB.profile;
   $('#view').innerHTML = '<h2>My CV &amp; Experience Defense</h2>' +

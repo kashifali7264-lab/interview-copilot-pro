@@ -46,7 +46,7 @@ T("mar-mir", "QC Office", "mar mir rfa material approval request material inspec
   "Rejected material is tagged, segregated, and removed or returned with an NCR."],
  "MAR (Material Approval Request) includes datasheet, catalogue, test certificates, compliance statement versus specification, and sample if needed. After approval, material is ordered. On delivery the inspector raises an MIR and checks: packing list and delivery note, approved MAR reference, make and model, quantity, markings, visible damage, batch or serial number, mill or factory test certificates, and storage condition. Result: accepted, accepted with comments, or rejected. Keep a material tracking log linking MAR number, MIR number, where it was installed.",
  "ایم اے آر میں خریداری سے پہلے مٹیریل کی منظوری لی جاتی ہے۔ ایم آئی آر میں سائٹ پر مال پہنچنے پر چیک کیا جاتا ہے کہ مقدار، مارکنگ، سرٹیفیکیٹ اور نقصان درست ہیں یا نہیں۔ منظور شدہ ایم اے آر کے بغیر آرڈر اور قبول شدہ ایم آئی آر کے بغیر انسٹالیشن نہیں ہوتی۔"),
-T("ncr-capa", "QC Office", "ncr incr nonconformance root cause capa corrective preventive disposition rework repair use as is reject concession",
+T("ncr-capa", "QC Office", "ncr nonconformance root cause capa corrective preventive disposition rework repair use as is reject concession",
  "NCR / INCR: root cause, CAPA and disposition?",
  ["NCR = formal record of a deviation from specification, drawing or procedure. INCR = internal NCR raised within the contractor.",
   "Steps: contain, document, root cause (5 Why), disposition, corrective action, preventive action, verify, close.",
