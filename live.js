@@ -5,8 +5,8 @@
 (function () {
 'use strict';
 var I = window.ICP, KB = I.KB, $ = I.$, esc = I.esc, fill = I.fill;
-var DEFL = { gate: -48, sens: 6, fs: 22, wake: true, lang: 'en-US', unsure: 'accept', mode: 'auto' };
-function LS() { var S = I.S(); S.live = Object.assign({}, DEFL, S.live || {}); return S.live; }
+var DEFL = { gate: -48, sens: 6, fs: 22, wake: true, lang: 'en-US', unsure: 'accept', mode: 'tap' };
+function LS() { var S = I.S(); S.live = Object.assign({}, DEFL, S.live || {}); if (S.live.v4 !== 1) { S.live.v4 = 1; S.live.mode = 'tap'; } return S.live; }
 
 /* ---------- answer index over every bank ---------- */
 var IDX = null;
@@ -51,6 +51,19 @@ function match(text) {
   return out;
 }
 I.match = match;
+var SMALL = [/\b(can|could|do|did) you (hear|see) me\b/i, /\b(hear|see) me (ok|okay|fine|clearly|well|properly)\b/i, /\bhow are you( doing| today| both)?\b/i, /\bhow('s| is| was) (it going|your (day|morning|weekend|journey|family|health|week))\b/i, /\b(are you|you) (still )?(there|on mute|muted|frozen)\b/i, /\b(your|my) (audio|video|voice|connection|internet|network|camera|mic|microphone|screen|signal)\b/i, /\b(audio|video|connection|network|signal|line) (is |was )?(bad|poor|breaking|choppy|lagging|fine|ok|okay|good|clear)\b/i, /\bthank(s| you)\b/i, /\b(had|have you had) (your )?(tea|coffee|lunch|breakfast|dinner)\b/i, /\bhow('s| is| was) the weather\b/i, /\b(hello|hi|hey|salam|assalam|good (morning|afternoon|evening)|welcome|bye|goodbye|take care|nice to meet)\b/i, /\b(one|a) (second|moment|minute)\b/i, /\bsorry\b/i, /\blet me (share|check|open|see|find|pull)\b/i, /\b(can|could) you (repeat|say that again)\b/i];
+var HR = /\b(tell me about (yourself|your)|introduce yourself|walk me through|why (should|do you want|did you leave|are you leaving|this|us|qc|saudi)|strengths?|weakness(es)?|salary|package|expected|notice period|joining|join (us|immediately)|availab\w*|relocat\w*|iqama|visa|transfer|gap|experience|years|project|challenge|conflict|deadline|team|pressure|mistake|failure|achievement|proud|safety|ncr|where do you see|five years|5 years|career|qualification|degree|b\.?tech|diploma|sce|membership|certif\w*|reference|current (role|job|company)|responsibilit\w*|day[- ]to[- ]day|situation|time when|leadership|supervis\w*|based|located|red sea|mobco|kaust|resume|cv)\b/i;
+var GREET = /^(\s*(hi|hello|hey|salam|assalam[\w\s]*|good (morning|afternoon|evening)|welcome|thank you|thanks?|okay|ok|alright|so|well|right|great|nice|sure|yes|yeah)\b[\s,.!-]*)+/i;
+function interviewQ(raw) {
+  var t = raw.replace(/\s+/g, ' ').trim(), core = t.replace(GREET, '').trim(), words = core.split(/\s+/).filter(Boolean).length;
+  if (words < 3) return { ok: false, why: 'too short / small talk' };
+  var hr = HR.test(core), m = match(core), tech = !!(m[0] && m[0].s >= 10);
+  var small = SMALL.some(function (r) { return r.test(core); });
+  if (small && !hr && !(m[0] && m[0].s >= 24)) return { ok: false, why: 'small talk / personal' };
+  if (hr || tech) return { ok: true, why: hr ? 'CV / HR' : 'technical' };
+  if (words >= 4 && /^(explain|describe|walk me|tell me|define|what (is|are|do|does|would|will)|how (do|does|did|would|will|can|should)|why (do|did|would|is|are)|which|when (do|would|should)|difference|compare|give (me )?an example|have you|did you|do you|can you (explain|describe|tell|walk|give|define)|could you (explain|describe|tell|walk|give|define)|would you)\b/i.test(core)) return { ok: true, why: 'interview question' };
+  return { ok: false, why: 'not an interview question' };
+}
 function questionish(t) { return /\?\s*$|\b(what|how|why|when|where|which|who|can you|could you|do you|did you|have you|are you|is there|tell me|explain|describe|difference|walk me|define|give me|would you)\b/i.test(t); }
 
 /* ---------- state ---------- */
@@ -60,7 +73,7 @@ function now() { return performance.now(); }
 
 /* ---------- audio graph (analysis only) ---------- */
 async function openAudio() {
-  var stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+  var stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
   if (ctx.state === 'suspended') await ctx.resume();
   var src = ctx.createMediaStreamSource(stream);
@@ -115,7 +128,7 @@ function tickFrame() {
 /* ---------- speech recognition ---------- */
 function recStatus() {
   var tap = LS().mode === 'tap', p = $('#lrec'), c = $('#lcard');
-  if (p) { p.textContent = !L.listening ? 'mic off' : L.recActive ? '🎙 mic ready' : tap ? '👆 tap 🎯 to capture' : '↻ reconnecting'; p.className = 'pill ' + (!L.listening ? '' : L.recActive ? 'hit' : 'amberp'); }
+  if (p) { p.textContent = !L.listening ? 'mic off' : L.recActive ? '🎙 mic ready' : tap ? '🔇 mic off · tap 🎯' : '↻ reconnecting'; p.className = 'pill ' + (!L.listening ? '' : L.recActive ? 'hit' : 'amberp'); }
   if (c) { c.classList.toggle('gap', L.listening && !tap && !L.recActive); c.classList.toggle('armed', L.listening && L.recActive); }
   var rc = $('#lrst'); if (rc) rc.textContent = 'Mic restarts this session: ' + L.restarts;
 }
@@ -162,16 +175,16 @@ function onFinal(text) {
     if (t - L.lastFinal.t < 8000 && text.indexOf(L.lastFinal.text) === 0) { var rest = text.slice(L.lastFinal.text.length).trim(); L.lastFinal = { text: text, t: t }; if (!rest) return; text = rest; } else L.lastFinal = { text: text, t: t };
   } else L.lastFinal = { text: text, t: t };
   var from = L.boundary - 400; L.boundary = t;
-  if (L.force) { L.force = false; ask(text, 'tap'); if (L.tapStart) { L.tapStart = false; stop(); } else if (L.oneShot) { L.oneShot = false; try { L.rec && L.rec.stop(); } catch (e) { } } return; }
+  if (L.force) { var ff = interviewQ(text); if (!ff.ok) { addLog('unclear', text, 'ignored: ' + ff.why + ' (still listening)'); return; } ask(text, 'tap'); endCapture(); return; }
   var fr = L.frames.filter(function (f) { return f.t >= from; }), n = fr.length, own = fr.filter(function (f) { return f.c === 'owner'; }).length, verdict;
   if (n < 6) verdict = 'unverified'; else verdict = own / n >= .5 ? 'owner' : 'other';
   var info = n >= 6 ? Math.round(own / n * 100) + '% you' : 'filter blind';
   if (verdict === 'owner') { addLog('you', text, info); return; }
   if (verdict === 'unverified') {
     if (LS().unsure === 'ignore') { addLog('unclear', text, 'ignored: ' + info); return; }
-    if (!questionish(text)) { addLog('unclear', text, 'not a question, ignored'); return; }
-    if (/^(i|i'm|i've|i'd|my|we|our|in my|at my)\b/i.test(text)) { addLog('you', text, 'sounds like your own answer'); return; }
+    if (/^(i|i'm|i've|i'd|my|we|our|in my|at my)\b/i.test(text) || (!questionish(text) && /\b(i|i'm|i've|i'd|my|we|our)\b/i.test(text.split(/\s+/).slice(0, 6).join(' ')))) { addLog('you', text, 'sounds like your own answer'); return; }
   }
+  var f = interviewQ(text); if (!f.ok) { addLog('unclear', text, 'ignored: ' + f.why); return; }
   ask(text, info);
 }
 function addLog(who, text, info) { L.log.unshift({ who: who, text: text, info: info }); L.log = L.log.slice(0, 5); renderLog(); }
@@ -190,7 +203,7 @@ function vib() { if (navigator.vibrate) navigator.vibrate(30); }
 function pick(id) { if (!IDX || !DF) prep(); var it = IDX.filter(function (x) { return x.id === id; })[0]; if (!it) return; L.prev = L.card; L.card = { kind: 'match', item: it, heard: '', alts: [] }; renderCard(); }
 function renderCard() {
   var el = $('#lcard'); if (!el) return; var c = L.card;
-  if (!c) { el.innerHTML = '<div class="idle"><div class="big">🎧</div><b>Waiting for the interviewer…</b><p class="mut">The answer appears here and stays until the next interviewer question or until you tap Clear. Your own voice never replaces it.</p></div>'; return; }
+  if (!c) { el.innerHTML = '<div class="idle"><div class="big">🎧</div><b>Waiting for a question…</b><p class="mut">Tap 🎯 when the interviewer asks. The answer stays here until you tap Clear.</p></div>'; return; }
   var alts = (c.alts || []).map(function (a) { return '<button class="chip" data-pick="' + esc(a.id) + '">' + esc(a.q.length > 46 ? a.q.slice(0, 44) + '…' : a.q) + '</button>'; }).join('');
   if (c.kind === 'none') {
     var cl = (c.alts || [])[0];
@@ -203,22 +216,22 @@ function renderCard() {
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
     '<div class="tpq">' + esc(it.q) + '</div>' +
     (it.say ? '<div class="say"><span>SAY FIRST</span>' + esc(fill(it.say)) + '</div>' : '') +
-    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
+    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
     (it.ur ? I.urHtml(it.ur) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
-    '<details class="deepd"><summary>Deep technical details</summary><p>' + esc(fill(it.deep)) + '</p></details>' +
+    '<details class="deepd"><summary>More: extra points &amp; deep dive</summary>' + (it.quick.length > 3 ? '<ul class="tp sub keep">' + it.quick.slice(3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(fill(it.deep)) + '</p></details>' +
     (alts ? '<div class="mut">Other likely topics</div><div class="chips wrapc">' + alts + '</div>' : '');
   el.scrollTop = 0;
 }
 function renderLog() {
   var el = $('#llog'); if (!el) return;
-  el.innerHTML = L.log.map(function (x) { return '<div class="lg ' + x.who + '"><b>' + (x.who === 'interviewer' ? 'Interviewer' : x.who === 'you' ? 'You (ignored)' : 'Unclear') + '</b> ' + esc(x.text) + ' <span class="mut">· ' + esc(x.info) + '</span></div>'; }).join('') || '<div class="mut">Nothing heard yet.</div>';
+  el.innerHTML = L.log.map(function (x, i) { return '<div class="lg ' + x.who + '"><b>' + (x.who === 'interviewer' ? 'Interviewer' : x.who === 'you' ? 'You (ignored)' : 'Unclear') + '</b> ' + esc(x.text) + ' <span class="mut">· ' + esc(x.info) + '</span>' + (x.who === 'unclear' && x.text.split(/\s+/).length >= 3 ? ' <button class="chip" data-ans="' + i + '">Answer anyway</button>' : '') + '</div>'; }).join('') || '<div class="mut">Nothing heard yet.</div>';
 }
 
 /* ---------- start / stop ---------- */
 async function start() {
   if (L.listening) return;
   var tap = LS().mode === 'tap';
-  if (!tap) { try { L.a = await openAudio(); } catch (e) { I.toast('Microphone blocked or busy'); L.a = null; } }
+  if (!tap && I.S().owner) { try { L.a = await openAudio(); } catch (e) { I.toast('Microphone blocked or busy'); L.a = null; } }
   L.listening = true; L.frames = []; L.boundary = now(); L.t0 = now(); L.maxDb = -120; L.blind = false; L.lastFinal = null; L.restarts = 0; L.rst = []; L.autoSwitched = false; var nn = $('#lnote'); if (nn) nn.textContent = '';
   if (L.a) L.tick = setInterval(tickFrame, 50);
   clearInterval(L.wd); L.wd = setInterval(watchdog, 1500);
@@ -230,18 +243,25 @@ function stop() {
   L.listening = false; clearInterval(L.tick); L.tick = null; clearInterval(L.wd); L.wd = null; L.oneShot = false;
   try { L.rec && (L.rec.onend = null, L.rec.stop()); } catch (e) { } L.rec = null;
   if (L.a) { closeAudio(L.a); L.a = null; }
-  L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
+  clearTimeout(L.capT); L.capturing = false; L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (I.pendingReload) location.reload();
 }
+function endCapture() {
+  clearTimeout(L.capT); L.capturing = false; L.force = false; var ts = L.tapStart, os = L.oneShot; L.tapStart = false; L.oneShot = false;
+  if (ts) stop(); else if (os) { try { L.rec && L.rec.stop(); } catch (e) { } }
+  setBtn(); recStatus();
+}
 async function hearOne() {
-  L.force = true; vib();
-  if (!L.listening) { L.tapStart = true; await start(); return; }
+  if (L.capturing) { endCapture(); I.toast('Capture stopped'); return; }
+  L.force = true; L.capturing = true; vib();
+  clearTimeout(L.capT); L.capT = setTimeout(function () { if (L.capturing) { endCapture(); I.toast('No interview question heard. Tap 🎯 and try again.'); } }, 25000);
+  if (!L.listening) { L.tapStart = true; await start(); setBtn(); return; }
   L.oneShot = LS().mode === 'tap';
   if (!L.recActive) { L.recStarting = false; startRec(); }
-  I.toast('Listening for the interviewer question…');
+  setBtn(); I.toast('Listening for ONE question…');
 }
-function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ Stop listening' : '▶ Start listening'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'LISTENING' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); } }
+function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ End Call Mode' : '▶ Start Call Mode'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'CALL MODE' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); }  var h = $('#lhear1'); if (h) { h.textContent = L.capturing ? '■ Stop capture' : '🎯 Hear ONE question'; h.classList.toggle('red', !!L.capturing); } var cp = $('#lcap'); if (cp) { cp.textContent = L.capturing ? '🎙 hearing ONE question…' : ''; cp.className = 'pill' + (L.capturing ? ' amberp' : ''); cp.hidden = !L.capturing; } }
 
 /* ---------- wake lock ---------- */
 async function wakeOn() {
@@ -278,18 +298,20 @@ function refreshProfile() { var p = $('#lprof'); if (p) { var o = I.S().owner; p
 
 /* ---------- view ---------- */
 function render() {
-  var s = LS(), banner = I.ready ? '<div class="card hl"><b>Call Mode Ready ✓</b> Screen is pinned awake. Tap Start listening when the call begins.</div>' : '';
-  $('#view').innerHTML = banner +
-    '<div class="row wrap"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lprof"></span><span class="pill" id="lrec">mic off</span><span class="pill" id="lfilt">filter off</span><span class="pill" id="lcls">quiet</span><span class="pill" id="ldb">-- dB</span></div>' +
-    '<div class="meter"><div id="lvl"></div><i id="lgate"></i></div>' +
-    '<div class="row mt10"><button class="btn pri grow" id="lgo">▶ Start listening</button><button class="btn" id="lclr">Next / Clear</button></div>' +
-    '<button class="btn am w100 mt10 bigbtn" id="lhear1">🎯 Hear question</button>' +
-    '<div class="mut small" id="lhear"></div><div class="mut small amber" id="lnote"></div>' +
+  var s = LS(), banner = I.ready ? '<div class="card hl"><b>Call Mode Ready ✓</b> Screen is pinned awake. Tap 🎯 for each question.</div>' : '';
+  $('#view').innerHTML =
+    '<div class="row wrap lhead"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lrec">mic off</span><span class="pill" id="lcap"></span></div>' +
     '<div id="lcard" class="lcard"></div>' +
+    banner +
+    '<div class="mut small lhint"><b>Call Mode</b> keeps the screen awake with the mic OFF. <b>🎯</b> opens the mic for ONE question, then closes it so the call audio is never held.</div>' +
+    '<div class="mut small" id="lhear"></div><div class="mut small amber" id="lnote"></div>' +
+    '<div class="lctl"><button class="btn pri" id="lgo">▶ Start Call Mode</button><button class="btn am" id="lhear1">🎯 Hear ONE question</button><button class="btn" id="lclr">Next / Clear</button></div>' +
+    '<div class="row wrap"><span class="pill" id="lprof"></span><span class="pill" id="lfilt">filter off</span><span class="pill" id="lcls">quiet</span><span class="pill" id="ldb">-- dB</span></div><div class="meter"><div id="lvl"></div><i id="lgate"></i></div>' +
     '<div class="row wrap mt10"><button class="btn sm" id="lprev">↩ Previous answer</button><button class="btn sm" id="lwake">📌 Pin screen awake</button></div>' +
     '<div class="card mt10"><span class="tag">Interviewer asked something? (manual)</span><div class="row"><input id="lman" type="text" placeholder="Type the question…" autocomplete="off" enterkeyhint="go"><button class="btn pri" id="lmango">Show</button></div>' +
     '<div class="chips wrapc">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['loop-check', 'Loop check'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['sub-wir', 'WIR'], ['mar-mir', 'MAR/MIR'], ['c4-fiber', 'Fibre'], ['c4-cat6', 'Cat6A'], ['c4-poe-net', 'PoE/VLAN'], ['c4-perimeter', 'Access'], ['c4-pava-sti', 'PA/STI'], ['c4-hcis', 'HCIS'], ['c4-fire-sca', 'Civil Defense'], ['sub-handover', 'Dossier'], ['cv-pitch', 'About me'], ['cv-why-qc', 'Why QC'], ['cv-gap', 'Gap']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     '<div class="card"><span class="tag">Heard</span><div id="llog"></div></div>' +
+    '<div class="lspace"></div>' +
     '<details class="card"><summary>Call settings &amp; owner voice</summary>' +
     '<div id="lenr"></div><div class="row wrap mt10"><button class="btn am" id="lenroll">🎙 Enroll Owner Voice (Ignore Me)</button><button class="btn sm" id="lenclr">Remove profile</button></div>' +
     '<label class="mut" for="lgateS">Noise gate (reject fan, AC, room): <b id="lgv"></b> dB</label><input type="range" id="lgateS" min="-70" max="-25" step="1">' +
@@ -299,7 +321,7 @@ function render() {
     '<label class="mut" for="llang">Interviewer accent</label><select id="llang"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India / Pakistan)</option><option value="en-AU">English (Australia)</option></select>' +
     '<label class="mut" for="lun">When voice filter cannot tell who spoke</label><select id="lun"><option value="accept">Accept if it sounds like a question</option><option value="ignore">Ignore (safer, may miss questions)</option></select>' +
     '<label class="row mt10"><input type="checkbox" id="lwk"> <span>Keep screen awake automatically</span></label>' +
-    '<p class="mut small">Silent mode: this app never plays audio during calls. Filters: echo cancellation and noise suppression on, auto-gain off, 300 to 3400 Hz voice band. Speech-to-text uses Chrome&#39;s Web Speech engine, which sends audio to Google. For a call on the same phone the mic may be taken by the call app; a second device or a speakerphone beside this phone works best.</p></details>';
+    '<p class="mut small">Silent mode: this app never plays audio during calls. Analysis filters: 300 to 3400 Hz voice band; echo cancellation, noise suppression and auto-gain are off. Speech-to-text uses Chrome&#39;s Web Speech engine, which sends audio to Google. Single phone: keep the call on SPEAKERPHONE so this phone&#39;s mic can hear the interviewer. The mic opens only when you tap 🎯 and closes after one question. If your call app pauses its own audio while the mic is open, use the typed box or topic chips instead. Echo cancellation and noise suppression are OFF on purpose, so they cannot cancel the interviewer&#39;s voice or switch the phone into call-audio mode.</p></details>';
   var gS = $('#lgateS'), sS = $('#lsens'), fS = $('#lfs');
   gS.value = s.gate; sS.value = s.sens; fS.value = s.fs; $('#llang').value = s.lang; $('#lmode').value = s.mode || 'auto'; $('#lun').value = s.unsure; $('#lwk').checked = !!s.wake;
   function upd() { $('#lgv').textContent = LS().gate; $('#lsv').textContent = LS().sens; $('#lfv').textContent = LS().fs; $('#lgate').style.left = (LS().gate + 80) / 80 * 100 + '%'; $('#lcard').style.setProperty('--lfs', LS().fs + 'px'); }
@@ -315,7 +337,7 @@ function render() {
   $('#lwake').addEventListener('click', function () { var on = !L.wl; setv('wake', on); $('#lwk').checked = on; if (on) wakeOn(); else wakeOff(); });
   $('#lmango').addEventListener('click', function () { var v = $('#lman').value.trim(); if (v) { ask(v, 'manual'); $('#lman').value = ''; } });
   $('#lman').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lmango').click(); });
-  $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); });
+  $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); var a = e.target.closest('[data-ans]'); if (a && L.log[+a.dataset.ans]) ask(L.log[+a.dataset.ans].text, 'manual override'); });
   $('#lhear1').addEventListener('click', hearOne);
   $('#lenroll').addEventListener('click', enroll);
   $('#lenclr').addEventListener('click', function () { I.S().owner = null; I.save(); refreshProfile(); I.toast('Profile removed'); });
