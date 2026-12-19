@@ -132,3 +132,8 @@ ul.tp.sub li{font-size:calc(var(--lfs) * .75);font-weight:500}
  .lcard ul.tp li{font-size:var(--lfs);line-height:1.25}
  .lcard .heard{font-size:11px;margin-bottom:2px}
 }
+
+.pf{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin:6px 0;border-radius:10px;border:1px solid var(--line);background:#101a1e;font-size:13px}
+.pf b{font-size:14px}.pf span{color:var(--mut);overflow-wrap:anywhere}
+.pf.ok{border-color:var(--em)}.pf.bad{border-color:#ef4444;background:#2a1215}.pf.warn{border-color:var(--am)}
+label.chk{align-items:flex-start;gap:8px;margin:8px 0;font-size:13px}label.chk input{margin-top:3px;flex:0 0 auto}

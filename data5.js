@@ -6,12 +6,19 @@ var K = window.KB;
 function T(id, cat, tags, q, quick, deep, ur) { return { id: id, cat: cat, tags: tags, q: q, quick: quick, deep: deep, ur: ur }; }
 
 /* ---- editable personal fields (defaults are neutral, never invented facts) ---- */
-K.cvDefaults.lic = "Licence status: please confirm your exact status in My CV before the interview.";
-K.cvDefaults.mob = "I am based in Rabigh and open to project locations across KSA, subject to accommodation, transport and allowances.";
-K.cvDefaults.weak = "I am still building depth on the newer IP and network side of systems beyond cabling and testing, so I study vendor documents and ask for hands-on exposure.";
-K.cvUr.lic = "ڈرائیونگ لائسنس کی درست حیثیت بتائیں (My CV میں درج کریں)۔";
-K.cvUr.mob = "میں رابغ میں مقیم ہوں اور رہائش، ٹرانسپورٹ اور الاؤنسز کی شرط پر پورے سعودی عرب میں پروجیکٹ مقامات کے لیے تیار ہوں۔";
-K.cvUr.weak = "میں کیبلنگ اور ٹیسٹنگ کے علاوہ IP اور نیٹ ورک سائیڈ پر اپنی گہرائی بڑھا رہا ہوں، vendor دستاویزات پڑھتا ہوں اور عملی exposure مانگتا ہوں۔";
+K.cvOldAll = {
+  lic: ["Licence status: please confirm your exact status in My CV before the interview."],
+  mob: ["I am based in Rabigh and open to project locations across KSA, subject to accommodation, transport and allowances."],
+  weak: ["I am still building depth on the newer IP and network side of systems beyond cabling and testing, so I study vendor documents and ask for hands-on exposure."]
+};
+K.cvDefaults.lic = "Valid Saudi Arabia Driving License.";
+K.cvDefaults.mob = "Open to relocating anywhere in Saudi Arabia (with valid Saudi driving license).";
+K.cvDefaults.weak = "Sometimes I double-check documentation and inspection details more than necessary to make sure nothing is missed, which can slow me down slightly. I'm managing this by using standardized checklists and prioritizing urgent items first.";
+K.cvDefaults.sal = "Open to discussing a competitive market package based on the role scope and responsibilities.";
+K.cvUr.lic = "درست سعودی عرب ڈرائیونگ لائسنس۔";
+K.cvUr.mob = "پورے سعودی عرب میں منتقل ہونے کے لیے تیار (درست سعودی ڈرائیونگ لائسنس کے ساتھ)۔";
+K.cvUr.weak = "کبھی کبھی میں دستاویزات اور معائنے کی تفصیلات ضرورت سے زیادہ دوبارہ چیک کرتا ہوں تاکہ کچھ رہ نہ جائے، جس سے رفتار تھوڑی کم ہو سکتی ہے۔ میں معیاری چیک لسٹس اور فوری کاموں کو پہلے رکھ کر اسے سنبھالتا ہوں۔";
+K.cvUr.sal = "رول کے دائرے اور ذمہ داریوں کی بنیاد پر مسابقتی مارکیٹ پیکیج پر بات کرنے کے لیے تیار۔";
 
 var REPLACED = ["cv-pitch", "cv-why-leave", "cv-strength-weak"];
 K.topics = K.topics.filter(function (t) { return REPLACED.indexOf(t.id) < 0; });
@@ -37,7 +44,7 @@ T("hr-sal-current", "CV", "current salary present salary how much do you earn dr
 T("hr-sal-expected", "CV", "expected expecting expects salary expectation expected package how much do you want salary expectation range ctc ask for",
  "What is your expected salary?",
  ["Based on five-plus years in ELV and low-current and the scope of this QC role, I expect a package in line with the market for this level.",
-  "Give a range you decided before the call; the bottom of it should be a number you would really accept.",
+  "[[sal]]",
   "Speak total package: basic, housing, transport, food, medical, annual ticket, end-of-service.",
   "Close: I am confident we can agree if the role and growth fit."],
  "Decide your range and your walk-away number before the interview. Never name a single low number first. If pushed, ask for their range and respond to it.",
@@ -219,7 +226,7 @@ S["cv-why-leave"] = "I'm grateful for what I learned at Red Sea Steel Industries
 S["hr-notice"] = "I'm available immediately and my Iqama is transferable, so I can join as soon as I receive the offer.";
 S["hr-relocate"] = "[[mob]]";
 S["hr-licence"] = "[[lic]]";
-S["cv-strength-weak"] = "My strength is hands-on ELV testing with strict documentation discipline, and my honest area to improve is the IP and network side, which I'm actively working on.";
+S["cv-strength-weak"] = "My strength is hands-on ELV testing with strict documentation discipline, and my honest area to improve is that I sometimes double-check details more than necessary, which I manage with standard checklists and by prioritising urgent items first.";
 S["hr-pressure"] = "Under pressure I go back to priorities: safety and hold points first, then whatever blocks other trades, and I raise any delay early with facts.";
 S["hr-conflict"] = "I stay calm and factual: I show the drawing, the specification clause and a photo, agree the fix and a re-inspection date, and escalate only if it stays open.";
 S["hr-5yrs"] = "In five years I see myself as a senior QC or C4 inspector, with deeper skills in fire alarm, CCTV and networks, and training juniors.";

@@ -125,6 +125,72 @@ function tickFrame() {
   var st = $('#lfilt'); if (st) { st.textContent = !L.listening ? 'filter off' : L.blind ? 'FILTER BLIND' : 'filter active'; st.className = 'pill ' + (!L.listening ? '' : L.blind ? 'miss' : 'hit'); }
 }
 
+/* ---------- pre-interview check (device-specific: Redmi Note 14 Pro+ 5G / HyperOS 3 / Android 16) ---------- */
+var HX = { model: '24115RA8EG', name: 'Redmi Note 14 Pro+ 5G', android: '16' };
+var HXCHK = [
+ ['bat', 'Battery: Settings → Apps → Manage apps → Chrome → Battery saver → <b>No restrictions</b>. Repeat for WhatsApp, Zoom, Teams and Meet (the ones you use).'],
+ ['auto', 'Autostart: Settings → Apps → Permissions → Autostart → allow Chrome and your call apps.'],
+ ['lock', 'Lock in Recents: open Recents, long-press the Chrome card and the call-app card, tap <b>Lock</b>, so HyperOS does not clear them.'],
+ ['mic', 'Microphone: Settings → Apps → Permissions → Microphone → Chrome = Allow (and the call apps). Chrome ⋮ → Settings → Site settings → Microphone → Allow.'],
+ ['dnd', 'Turn OFF global Battery saver and Do Not Disturb for the interview.'],
+ ['split', 'Split-screen: Recents → tap the call app icon → <b>Split screen</b> → pick Interview Co-Pilot Pro. Practise it once.'],
+ ['spk', 'Call on speakerphone at a clear volume so the phone mic can hear the interviewer.'],
+ ['wa', 'WhatsApp: call a friend, split-screen, run 🔧 Mic check while the call plays, then one 🎯 test question.'],
+ ['zoom', 'Zoom: New Meeting (alone), split-screen, same test.'],
+ ['meet', 'Google Meet: New meeting → instant meeting, split-screen, same test.'],
+ ['teams', 'Microsoft Teams: Meet now, split-screen, same test.'],
+ ['call', 'Regular phone call: Android may block other apps from the mic during a cellular call. Test it; if Mic check says SILENCE, ask for WhatsApp / Meet / Zoom / Teams instead.']
+];
+async function preflight() {
+  if (L.capturing) { I.toast('Finish the capture first'); return; }
+  var box = $('#lpre'), btn = $('#lprego'), rows = [], t0 = now();
+  function paint() { box.innerHTML = rows.map(function (r) { return '<div class="pf ' + r.st + '"><b>' + (r.st === 'ok' ? '✔ ' : r.st === 'bad' ? '✖ ' : '⚠ ') + esc(r.t) + '</b><span>' + esc(r.d) + '</span></div>'; }).join(''); }
+  function add(st, t, d) { rows.push({ st: st, t: t, d: d }); paint(); }
+  btn.disabled = true; box.innerHTML = '';
+  try {
+    var mod = '', ver = '', ua = navigator.userAgentData;
+    if (ua && ua.getHighEntropyValues) { try { var h = await ua.getHighEntropyValues(['model', 'platformVersion']); mod = h.model || ''; ver = h.platformVersion || ''; } catch (e) { } }
+    var um = /Android (\d+)/.exec(navigator.userAgent), major = ver ? ver.split('.')[0] : (um ? um[1] : '');
+    if (mod === HX.model) add('ok', 'Device', HX.name + ' (' + mod + '), Android ' + (major || '?'));
+    else add('warn', 'Device', 'Detected ' + (mod || 'model hidden by Chrome') + ', Android ' + (major || '?') + '. This build is tuned for ' + HX.name + ' (' + HX.model + ', Android ' + HX.android + ').');
+    if (major && major !== HX.android) add('warn', 'Android version', 'Detected ' + major + ', tuned for ' + HX.android + '.');
+    add(window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'ok' : 'warn', 'Installed app', window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'Running as the installed app.' : 'Open it from the home-screen icon for the most reliable behaviour.');
+    add(navigator.onLine === false ? 'bad' : 'ok', 'Internet', navigator.onLine === false ? 'Offline: Chrome speech recognition needs a connection.' : 'Online.');
+    var perm = 'unknown'; try { perm = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { }
+    add(perm === 'granted' ? 'ok' : perm === 'denied' ? 'bad' : 'warn', 'Mic permission', perm === 'granted' ? 'Allowed.' : perm === 'denied' ? 'BLOCKED: Chrome ⋮ → Settings → Site settings → Microphone → Allow.' : 'Not granted yet (' + perm + '): Chrome will ask below; tap Allow.');
+    add(innerHeight < 520 ? 'ok' : 'warn', 'Split-screen layout', innerHeight < 520 ? 'Compact layout active (' + innerWidth + '×' + innerHeight + ').' : 'Full screen now (' + innerWidth + '×' + innerHeight + '). Run these checks again in split-screen too.');
+    add(document.visibilityState === 'visible' ? 'ok' : 'bad', 'Page visible', document.visibilityState === 'visible' ? 'Visible' + (document.hasFocus() ? ' and focused.' : ' (not focused: tapping here gives it focus).') : 'Hidden: Android paused this page.');
+    var wl = 'bad'; try { if ('wakeLock' in navigator) { var w = await navigator.wakeLock.request('screen'); await w.release(); wl = 'ok'; } } catch (e) { }
+    add(wl, 'Screen stays awake', wl === 'ok' ? 'Wake lock works.' : 'Wake lock refused: turn off Battery saver and give Chrome “No restrictions”.');
+    var cn = 0, ck2 = 'bad'; try { var ks = await caches.keys(); for (var i = 0; i < ks.length; i++) { cn += (await (await caches.open(ks[i])).keys()).length; } ck2 = cn >= 12 ? 'ok' : 'warn'; } catch (e) { }
+    add(ck2, 'Works offline', cn + ' files cached.');
+    var pst = false; try { pst = await navigator.storage.persisted(); } catch (e) { }
+    add(pst ? 'ok' : 'warn', 'Storage protected', pst ? 'Your CV answers cannot be cleared by Android.' : 'Not guaranteed. Install the app and back up from the Saved tab.');
+    try { var bt = await navigator.getBattery(); var pc = Math.round(bt.level * 100); add(pc < 30 && !bt.charging ? 'warn' : 'ok', 'Battery', pc + '%' + (bt.charging ? ', charging.' : '.') + (pc < 30 && !bt.charging ? ' Charge before the interview.' : '')); } catch (e) { }
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    add(R ? 'ok' : 'bad', 'Speech recognition', R ? 'Available in this Chrome.' : 'Not available: update or use Chrome.');
+    setStat('Pre-check: play the call on speaker or speak now (2 s)…', 'heard');
+    var p = await probeMic(2000), bad = p.err || (p.state && p.state !== 'running') || p.db < -60;
+    add(bad ? 'bad' : 'ok', 'Mic hears sound', bad ? verdict(p) : 'Phone mic level ' + Math.round(p.db) + ' dB.');
+    if (R && !p.err) {
+      setStat('Pre-check: say “what is an end of line resistor” now (4 s)…', 'heard');
+      var ev = { a: 0, s: 0, sp: 0, err: '', tx: '' }; await new Promise(function (res) {
+        var r = new R(); r.lang = LS().lang; r.interimResults = true; r.continuous = false;
+        r.onaudiostart = function () { ev.a = 1; }; r.onsoundstart = function () { ev.s = 1; }; r.onspeechstart = function () { ev.sp = 1; };
+        r.onresult = function (e) { ev.tx = e.results[e.results.length - 1][0].transcript; };
+        r.onerror = function (e) { ev.err = e.error; }; r.onend = function () { res(); };
+        try { r.start(); } catch (e) { ev.err = 'start-failed'; res(); } setTimeout(function () { try { r.stop(); } catch (e) { } }, 4000); setTimeout(res, 5500);
+      });
+      var mt = ev.tx ? match(ev.tx)[0] : null;
+      add(ev.tx ? 'ok' : ev.err ? 'bad' : 'warn', 'Speech engine end to end', ev.tx ? 'Heard “' + ev.tx + '”' + (mt ? ' → matched “' + mt.it.q.slice(0, 50) + '”' : '') : ev.err ? 'Engine error: ' + ev.err : (ev.a ? 'Mic opened' : 'Mic did not open') + (ev.s ? ', sound heard' : ', NO sound heard') + ', but no words returned. Speak louder or check the call volume.');
+    }
+  } catch (e) { add('bad', 'Check failed', String(e && e.message || e)); }
+  var nb = rows.filter(function (r) { return r.st === 'bad'; }).length, nw = rows.filter(function (r) { return r.st === 'warn'; }).length;
+  LS(); I.S().live.preAt = Date.now(); I.S().live.preOk = nb === 0; I.save();
+  setStat(nb ? '✖ NOT READY: fix ' + nb + ' red item(s) in Pre-interview check' : '✔ READY' + (nw ? ' (' + nw + ' warning(s) to review)' : '') + ' · checked in ' + Math.round((now() - t0) / 100) / 10 + ' s', nb ? 'err' : 'ok');
+  rows.push({ st: nb ? 'bad' : 'ok', t: nb ? 'NOT READY' : 'READY', d: nb ? 'Fix the red items, then run again.' : 'Core checks passed. Now tick the HyperOS and call-app items below.' }); paint();
+  btn.disabled = false;
+}
 /* ---------- speech recognition ---------- */
 function recStatus() {
   var tap = LS().mode === 'tap', p = $('#lrec'), c = $('#lcard');
@@ -164,21 +230,26 @@ function verdict(p) {
 }
 function armDiag() {
   clearTimeout(L.diagT); L.heardSound = false;
-  L.diagT = setTimeout(diagnoseSilence, 3000);
+  L.diagT = setTimeout(softCue, 3000);
+}
+/* 3 s: passive cue only (never stops the engine, never delays a normal question). 5 s with still zero sound: probe the mic. */
+function softCue() {
+  if (!L.capturing || L.heardSound || L.diag) return;
+  setStat(L.audioOn ? 'Mic is open but no sound yet (3 s). If the interviewer is already speaking, the mic is silent: checking in 2 s…' : 'Speech engine has not opened the mic yet (3 s). Checking in 2 s…', 'err');
+  L.diagT = setTimeout(diagnoseSilence, 2000);
 }
 async function diagnoseSilence() {
   if (!L.capturing || L.heardSound || L.diag) return;
   L.diag = true;
   try {
-    if (!L.recActive && !L.recStarting) setStat('Speech engine did not start. Checking the phone mic…', 'err');
-    else setStat('No sound reached the speech engine in 3 s. Checking the phone mic…', 'err');
+    setStat('Still no sound after 5 s. Checking the phone mic…', 'err');
     try { L.rec && L.rec.stop(); } catch (e) { }
-    var p = await probeMic(700), msg = verdict(p);
+    var p = await probeMic(500), msg = verdict(p);
     var d = $('#ldb'); if (d) d.textContent = p.err ? 'mic: ' + p.err : 'probe ' + Math.round(p.db) + ' dB';
     if (!p.err && p.db >= -60 && navigator.onLine !== false && (!p.state || p.state === 'running')) { LS(); I.S().live.single = true; I.save(); msg += ' Switched to single-utterance recognition: ask again.'; }
     L.lastDiag = msg; if (L.capturing) setStat(msg, 'err');
   } finally { L.diag = false; L.recActive = false; L.recStarting = false; }
-  if (L.capturing) { L.diagDone = true; startRec(); }
+  if (L.capturing) startRec();
 }
 async function micCheck() {
   if (L.capturing || L.diag) { I.toast('Finish the capture first'); return; }
@@ -195,11 +266,25 @@ function capResult(ev) {
   for (var i = L.capIdx; i <= last; i++) { var tx = (ev.results[i][0] && ev.results[i][0].transcript || '').trim(); if (tx) parts.push(tx); }
   L.capLen = ev.results.length; L.capText = parts.join(' ').trim();
   if (!L.capText) return;
+  if (!L.firstInterimAt) L.firstInterimAt = now();
   L.capFinal = !!(ev.results[last] && ev.results[last].isFinal);
-  setStat('Heard: “' + head(L.capText) + '”', 'heard');
+  if (!L.liveShown) setStat('Heard: “' + head(L.capText) + '”', 'heard');
+  instant(L.capText);
   var h = $('#lhear'); if (h) h.textContent = '… ' + L.capText;
-  clearTimeout(L.silT); L.silT = setTimeout(function () { commitCapture('silence'); }, L.capFinal ? 700 : 1500);
+  clearTimeout(L.silT); L.silT = setTimeout(function () { commitCapture('silence'); }, L.capFinal ? 600 : 1200);
   clearTimeout(L.capT); L.capT = setTimeout(function () { commitCapture('timeout'); }, 20000);
+}
+function instant(text) {
+  if (text.split(/\s+/).length < 2) return;
+  if (!interviewQ(text).ok) return;
+  var m = match(text), b = m[0]; if (!b || b.s < MINS) return;
+  var cur = L.liveShown && L.card && L.card.kind === 'match' ? L.card : null;
+  if (cur && cur.item.id === b.it.id) { if (cur.heard !== text) { cur.heard = text; var h = $('#lcard .heard'); if (h) h.textContent = 'Interviewer: “' + text + '”'; } return; }
+  if (cur && b.s < cur.score + 3) return;
+  L.prev = L.card; L.card = { kind: 'match', item: b.it, heard: text, alts: m.slice(1, 4).map(function (x) { return x.it; }), live: true, score: b.s };
+  L.liveShown = true; renderCard();
+  if (!L.latMs) L.latMs = Math.max(1, Math.round(now() - L.firstInterimAt));
+  setStat('⚡ Answer shown from first words · ' + L.latMs + ' ms', 'ok'); vib();
 }
 function commitCapture(why) {
   if (!L.capturing) return;
@@ -210,9 +295,11 @@ function commitCapture(why) {
     var f = interviewQ(text, true);
     if (!f.ok) { addLog('unclear', text, 'ignored: ' + f.why); L.capIdx = L.capLen; L.capText = ''; setStat('Skipped (' + f.why + '): “' + head(text, 6) + '” — still listening', 'skip'); var h = $('#lhear'); if (h) h.textContent = ''; return; }
     setStat('Generating answer…', 'heard'); L.hearing = ''; L.lastFinal = { text: text, t: now() };
-    ask(text, 'tap');
+    var m0 = match(text)[0];
+    if (L.liveShown && L.card && L.card.kind === 'match' && m0 && m0.it.id === L.card.item.id && m0.s >= MINS) { L.card.heard = text; addLog('interviewer', text, 'tap'); var hh = $('#lcard .heard'); if (hh) hh.textContent = 'Interviewer: “' + text + '”'; }
+    else ask(text, 'tap');
     endCapture();
-    setStat('Answer ready ✓ “' + head(text, 6) + '”', 'ok');
+    setStat('Answer ready ✓ “' + head(text, 6) + '”' + (L.latMs ? ' · ⚡' + L.latMs + ' ms' : ''), 'ok');
   } catch (e) { endCapture(); setStat('ERROR: ' + (e && e.message || e), 'err'); }
 }
 function flushInterim() { if (L.hearing) { var tx = L.hearing; L.hearing = ''; var h = $('#lhear'); if (h) h.textContent = ''; onFinal(tx); } }
@@ -244,7 +331,7 @@ function startRec() {
   r.onend = function () {
     L.recActive = false; L.recStarting = false; L.lastEnd = now(); L.restarts++;
     if (L.diag) return;
-    if (L.capturing) { commitCapture('end'); if (L.capturing && L.rec === r) { setStat('Mic restarted, still listening…', 'heard'); setTimeout(function () { if (L.capturing && !L.recActive) startRec(); }, 120); } recStatus(); return; }
+    if (L.capturing) { commitCapture('end'); if (L.capturing && L.rec === r) { if (!L.lastDiag) setStat('Mic restarted, still listening…', 'heard'); setTimeout(function () { if (L.capturing && !L.recActive) startRec(); }, 120); } recStatus(); return; }
     flushInterim();
     var t = now(); L.rst.push(t); L.rst = L.rst.filter(function (x) { return t - x < 60000; });
     if (L.listening && LS().mode === 'auto' && L.rst.length >= 6 && !L.autoSwitched) {
@@ -330,12 +417,14 @@ async function start() {
   clearInterval(L.wd); L.wd = setInterval(watchdog, 1500);
   if (!tap || L.capturing) startRec();
   if (LS().wake) wakeOn();
+  try { if (navigator.locks && !L.lockRel) navigator.locks.request('icp-call', function () { return new Promise(function (res) { L.lockRel = res; }); }).catch(function () { }); } catch (e) { }
   setBtn(); recStatus(); I.vib();
 }
 function stop() {
   L.listening = false; clearInterval(L.tick); L.tick = null; clearInterval(L.wd); L.wd = null; L.oneShot = false;
   try { L.rec && (L.rec.onend = null, L.rec.stop()); } catch (e) { } L.rec = null;
   if (L.a) { closeAudio(L.a); L.a = null; }
+  if (L.lockRel) { try { L.lockRel(); } catch (e) { } L.lockRel = null; }
   clearTimeout(L.capT); clearTimeout(L.silT); clearTimeout(L.diagT); L.capturing = false; L.hearing = ''; L.force = false; L.tapStart = false; L.recActive = false; L.recStarting = false; setBtn(); recStatus();
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (I.pendingReload) location.reload();
@@ -349,7 +438,7 @@ async function hearOne() {
   if (L.capturing) { endCapture(); setStat('Capture stopped.', 'skip'); return; }
   L.force = false; L.capturing = true; L.capText = ''; L.capIdx = L.curLen || 0; L.errs = []; L.lastDiag = ''; vib();
   clearTimeout(L.capT); L.capT = setTimeout(function () { commitCapture('timeout'); }, 20000);
-  setStat('Starting mic…', 'heard'); L.diagDone = false; L.audioOn = false; L.heardSound = false; clearTimeout(L.diagT); L.diagT = setTimeout(diagnoseSilence, 3000);
+  setStat('Starting mic…', 'heard'); L.audioOn = false; L.liveShown = false; L.firstInterimAt = 0; L.latMs = 0; armDiag();
   if (L.pctx && L.pctx.state === 'suspended') { try { L.pctx.resume(); } catch (e) { } } else if (!L.pctx) { try { var AC0 = window.AudioContext || window.webkitAudioContext; L.pctx = new AC0(); L.pctx.resume(); } catch (e) { } }
   if (!L.listening) { L.tapStart = true; await start(); setBtn(); return; }
   L.oneShot = LS().mode === 'tap';
@@ -397,7 +486,7 @@ function render() {
   $('#view').innerHTML =
     '<div class="row wrap lhead"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lrec">mic off</span><span class="pill" id="lcap"></span></div>' +
     '<div class="lbar">' +
-    '<div id="lstat" class="lstat" role="status" aria-live="polite">Ready. Tap 🎯 as the question starts.</div>' +
+    '<div id="lstat" class="lstat" role="status" aria-live="polite">' + (LS().preOk && Date.now() - (LS().preAt || 0) < 43200000 ? 'Ready ✔ Tap 🎯 as the question starts.' : '⚠ Run ✅ Pre-check (below) before the call.') + '</div>' +
     '<div class="lctl"><button class="btn pri" id="lgo">▶ Start Call Mode</button><button class="btn am" id="lhear1">🎯 Hear ONE question</button><button class="btn" id="lclr">Next / Clear</button></div>' +
     '</div>' +
     '<div id="lcard" class="lcard"></div>' +
@@ -410,6 +499,7 @@ function render() {
     '<div class="chips wrapc">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['loop-check', 'Loop check'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['sub-wir', 'WIR'], ['mar-mir', 'MAR/MIR'], ['c4-fiber', 'Fibre'], ['c4-cat6', 'Cat6A'], ['c4-poe-net', 'PoE/VLAN'], ['c4-perimeter', 'Access'], ['c4-pava-sti', 'PA/STI'], ['c4-hcis', 'HCIS'], ['c4-fire-sca', 'Civil Defense'], ['sub-handover', 'Dossier'], ['cv-pitch', 'About me'], ['cv-why-qc', 'Why QC'], ['cv-gap', 'Gap']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     '<div class="card"><span class="tag">Heard</span><div id="llog"></div></div>' +
     '<div class="lspace"></div>' +
+    '<details class="card" id="lpd"><summary>✅ Pre-interview check · Redmi Note 14 Pro+ · HyperOS 3 · Android 16</summary><button class="btn pri w100 mt10" id="lprego">Run all checks (about 10 s): play the call or speak</button><div id="lpre"></div><div class="mut small mt10"><b>Do these once, tick them off:</b> (menu names can differ slightly on HyperOS 3)</div>' + HXCHK.map(function (c) { return '<label class="row chk"><input type="checkbox" data-chk="' + c[0] + '"' + ((LS().chk || {})[c[0]] ? ' checked' : '') + '> <span>' + c[1] + '</span></label>'; }).join('') + '<p class="mut small">Android lets only one app receive microphone audio at a time (the app in focus or the call can win). That is why the mic opens only during 🎯 and why you must test your own call app here first.</p></details>' +
     '<details class="card"><summary>Split-screen video call guide (Android)</summary><ol class="small guide"><li>Join your Zoom, Teams, WhatsApp or Meet call first and let your camera start.</li><li>Open Recents (gesture: swipe up and hold; 3-button: square). Tap the call app icon at the top of its card, choose <b>Split screen</b> (Samsung: <b>Open in split screen view</b>).</li><li>Pick <b>Interview Co-Pilot Pro</b> for the other half. Drag the divider so the call has the top and this app about 40% of the height.</li><li>Tap <b>Start Call Mode</b> once. For each question tap <b>🎯 Hear ONE question</b>. Keep the call on speakerphone.</li><li>This app never uses the camera. It opens the mic only during 🎯 and closes it right after the answer appears.</li></ol><p class="mut small"><b>Check once before the real interview:</b> (a) your call app keeps its camera running while this half has focus; (b) the interviewer still hears you normally after a 🎯 capture, because Android can give the mic to one app at a time; (c) the interviewer&#39;s voice stays audible while 🎯 is listening; (d) the call app does not switch to picture-in-picture or pause video when you tap here. If any check fails, tell me which app and phone model.</p></details>' +
     '<details class="card"><summary>Call settings &amp; owner voice</summary>' +
     '<button class="btn w100 mt10" id="lmic">🔧 Mic check (3 s): play the call or speak</button>' +
@@ -440,9 +530,11 @@ function render() {
   $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); var a = e.target.closest('[data-ans]'); if (a && L.log[+a.dataset.ans]) ask(L.log[+a.dataset.ans].text, 'manual override'); });
   $('#lhear1').addEventListener('click', hearOne);
   $('#lmic').addEventListener('click', micCheck);
+  $('#lprego').addEventListener('click', preflight);
+  $('#lpd').addEventListener('change', function (e) { var c = e.target.closest('[data-chk]'); if (c) { LS(); var k = I.S().live.chk = I.S().live.chk || {}; k[c.dataset.chk] = c.checked; I.save(); } });
   $('#lenroll').addEventListener('click', enroll);
   $('#lenclr').addEventListener('click', function () { I.S().owner = null; I.save(); refreshProfile(); I.toast('Profile removed'); });
-  upd(); refreshProfile(); renderCard(); renderLog(); setBtn(); recStatus();
+  upd(); refreshProfile(); renderCard(); renderLog(); setBtn(); recStatus(); if (!IDX || !DF) prep();
   if (I.ready || s.wake) { wakeOn(); }
   setWakeBadge(!!L.wl);
 }
