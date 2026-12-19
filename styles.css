@@ -79,3 +79,12 @@ ul.tp.sub li{font-size:calc(var(--lfs) * .75);font-weight:500}
 .vl{margin:6px 0}
 .seg{flex:none}.seg button{white-space:nowrap;padding:9px 8px;font-size:12px}
 .brand b{font-size:14px}.brand small{font-size:10px}
+
+.say{margin:6px 0 10px;padding:10px 12px;border-left:4px solid var(--am);background:rgba(245,158,11,.1);border-radius:10px;font-size:calc(var(--lfs,22px) * .95);font-weight:650;line-height:1.38;color:#fff}
+.say span{display:block;font-size:11px;letter-spacing:.08em;color:var(--am);font-weight:800;margin-bottom:2px}
+.card .say{font-size:17px}
+.bigbtn{min-height:58px;font-size:17px}
+.lcard.armed{border-color:var(--em)}.lcard.gap{border-color:var(--am);animation:pulse2 1.2s infinite}
+@keyframes pulse2{50%{box-shadow:0 0 0 6px rgba(245,158,11,.18)}}
+.tchips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chip.t-used{background:var(--em);color:#04130c;border-color:var(--em)}.chip.t-no{text-decoration:line-through;opacity:.55}

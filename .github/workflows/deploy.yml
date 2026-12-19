@@ -18,7 +18,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Validate PWA files
         run: |
-          for f in app.js sw.js data.js data2.js data3.js live.js; do node --check $f; done
+          for f in app.js sw.js data.js data2.js data3.js data4.js live.js; do node --check $f; done
           node -e "
           const m=JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'));
           if(m.display!=='standalone')throw 'display';
@@ -39,7 +39,7 @@ jobs:
       - name: Stage site
         run: |
           mkdir _site
-          cp -r index.html styles.css app.js data.js data2.js data3.js live.js sw.js manifest.webmanifest icons _site/
+          cp -r index.html styles.css app.js data.js data2.js data3.js data4.js live.js sw.js manifest.webmanifest icons _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
