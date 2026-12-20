@@ -170,3 +170,9 @@ body.lang-en .say .sur{display:none}body.lang-ur .say .sen{display:none}
 .lwrap>.lbar{order:0}
 @media (min-height:521px){.lcard{max-height:max(180px,calc(100vh - 440px))}}
 @media (min-height:521px) and (max-width:340px){.lcard{max-height:max(160px,calc(100vh - 462px))}}
+/* v2.9.1 full forms */
+.chip .ff,.lsectab .ff{display:block;font-size:10.5px;font-weight:500;opacity:.8;line-height:1.15;margin-top:1px;white-space:normal}
+.lgroups .chip{height:auto;min-height:40px;padding-top:4px;padding-bottom:4px;text-align:left}
+.lsectab{height:auto;line-height:1.1}
+.lgroups .chip,.lsectab{white-space:normal;max-width:100%;overflow:visible;overflow-wrap:anywhere}
+.lgroups .chips{max-width:100%}

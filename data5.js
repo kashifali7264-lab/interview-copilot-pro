@@ -55,7 +55,7 @@ T("hr-negotiate", "CV", "open to negotiation negotiable negotiate flexible flexi
   "Ask what is fixed and what is flexible: allowances, annual ticket, medical, accommodation, review date.",
   "Ask for the offer in writing and for a performance review after six months.",
   "Do not accept or refuse on the spot: thank them and ask for time to review the written offer."],
- "Professional KSA-style negotiation: stay warm, talk total package and scope, protect your floor, and trade benefits or a review date instead of simply lowering your number.",
+ "Professional Saudi-style negotiation: stay warm, talk total package and scope, protect your floor, and trade benefits or a review date instead of simply lowering your number.",
  "کیا آپ بات چیت کے لیے تیار ہیں؟ جی ہاں، معقول حد تک لچک ہے، ایک لائن سے زیادہ مکمل پیکیج اہم ہے۔ پوچھیں کہ کیا مقرر ہے اور کیا لچکدار: الاؤنسز، ٹکٹ، میڈیکل، رہائش، ریویو کی تاریخ۔ تحریری آفر اور چھ ماہ بعد جائزہ مانگیں۔ موقع پر ہاں یا نہ نہ کہیں۔"),
 T("cv-why-leave", "CV", "why do you want to leave your current company why leave red sea steel why are you looking for a new role reason for leaving looking to change job why change why resign",
  "Why do you want to leave your current company?",

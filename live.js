@@ -402,11 +402,12 @@ function qfind(raw) {
   out.sort(function (a, b) { return b.s - a.s; });
   return out.slice(0, 6).map(function (x) { return x.it; });
 }
+var FFS = { qc: 'Quality Control', elv: 'Extra-Low Voltage', hr: 'Human Resources' };
 function secHtml() {
   var secs = (KB.sections || []), cur = LS().sec || (secs[0] && secs[0].id), h = '<div class="lsecwrap" id="lsecw"><div class="lsectabs">';
-  secs.forEach(function (x) { h += '<button class="btn lsectab' + (x.id === cur ? ' on' : '') + '" data-sec="' + x.id + '">' + esc(x.name) + '</button>'; });
+  secs.forEach(function (x) { h += '<button class="btn lsectab' + (x.id === cur ? ' on' : '') + '" data-sec="' + x.id + '">' + esc(x.name) + (FFS[x.id] ? '<small class="ff">' + FFS[x.id] + '</small>' : '') + '</button>'; });
   h += '</div>';
-  secs.forEach(function (x) { h += '<div class="lgroups" data-secp="' + x.id + '"' + (x.id === cur ? '' : ' hidden') + '>' + x.groups.map(function (g) { return '<div class="mut lgn">' + esc(g.n) + '</div><div class="chips wrapc">' + g.items.map(function (i) { return '<button class="chip" data-pick="' + i[0] + '">' + esc(i[1]) + '</button>'; }).join('') + '</div>'; }).join('') + '</div>'; });
+  secs.forEach(function (x) { h += '<div class="lgroups" data-secp="' + x.id + '"' + (x.id === cur ? '' : ' hidden') + '>' + x.groups.map(function (g) { return '<div class="mut lgn">' + esc(g.n) + '</div><div class="chips wrapc">' + g.items.map(function (i) { var ff = I.glLabel(i[1]); return '<button class="chip" data-pick="' + i[0] + '">' + esc(i[1]) + (ff ? '<small class="ff">' + esc(ff) + '</small>' : '') + '</button>'; }).join('') + '</div>'; }).join('') + '</div>'; });
   return h + '</div>';
 }
 function showSec(id) { LS(); I.S().live.sec = id; I.save(); var w = $('#lsecw'); if (!w) return; w.classList.remove('col'); [].forEach.call(w.querySelectorAll('[data-sec]'), function (b) { b.classList.toggle('on', b.dataset.sec === id); }); [].forEach.call(w.querySelectorAll('[data-secp]'), function (d) { d.hidden = d.dataset.secp !== id; }); }
@@ -431,13 +432,13 @@ function renderCard() {
       (cl ? '<div class="mut">Closest topic: <b>' + esc(cl.q) + '</b></div><ul class="tp sub">' + cl.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') +
       (alts ? '<div class="mut">Other close topics</div><div class="chips wrapc">' + alts + '</div>' : ''); return;
   }
-  var it = c.item;
+  var it = c.item; I.glReset(it);
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
-    '<div class="tpq">' + (c.near ? 'Closest topic: ' : '') + esc(it.q) + '</div>' +
+    '<div class="tpq">' + (c.near ? 'Closest topic: ' : '') + esc(I.gx(it.q, 'en')) + '</div>' +
     I.sayHtml(it) +
-    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
+    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 3).map(function (b) { return '<li>' + esc(I.gx(fill(b), 'en')) + '</li>'; }).join('') + '</ul>' +
     (it.ur ? I.urHtml(it.ur, true) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
-    '<details class="deepd"><summary>More: deep dive</summary>' + (it.quick.length > 3 ? '<ul class="tp sub keep">' + it.quick.slice(3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(fill(it.deep)) + '</p></details>' +
+    '<details class="deepd"><summary>More: deep dive</summary>' + (it.quick.length > 3 ? '<ul class="tp sub keep">' + it.quick.slice(3).map(function (b) { return '<li>' + esc(I.gx(fill(b), 'en')) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(I.gx(fill(it.deep), 'en')) + '</p></details>' +
     (alts ? '<div class="mut">Other likely topics</div><div class="chips wrapc">' + alts + '</div>' : '');
   el.scrollTop = 0;
 }

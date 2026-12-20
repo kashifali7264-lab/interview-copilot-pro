@@ -8,9 +8,24 @@ function seedCV() { var D = (KB.cvDefaults || {}); S.cv = S.cv || {}; var ch = f
 function load() { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEF); } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Storage full or blocked'); } }
 function fill(t) { return String(t).replace(/\[\[(\w+)\]\]/g, function (m, k) { var v = k === 'sce' ? sceText() : k === 'systems' ? sysText() : (S.cv && S.cv[k]); return v && v.trim() ? v.trim() : '⟦add in CV tab⟧'; }); }
+/* glossary: first mention per card gets its full form in brackets */
+var GL = { seen: {}, re: null, keys: null, ctx: '' };
+function glInit() { if (GL.re) return; GL.keys = Object.keys(KB.gloss || {}).concat(['IR']).sort(function (a, b) { return b.length - a.length; }); GL.re = new RegExp('(^|[^A-Za-z0-9&])(' + GL.keys.map(function (k) { return k.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }).join('|') + ')(s?)(?![A-Za-z0-9+&]|-[A-Za-z0-9])', 'g'); }
+function glReset(t) { GL.seen = {}; GL.ctx = t ? [t.q, KB.say && KB.say[t.id]].concat(t.quick || []).join(' ') : ''; }
+function glForm(k, ctx) { if (k === 'IR') return (/\b(?:WIR|FIR|RFA)\b/.test(ctx) ? KB.glossIrReq : 'Insulation Resistance'); return KB.gloss[k]; }
+function gx(text, lang) {
+  text = String(text == null ? '' : text); if (!KB.gloss) return text; glInit();
+  return text.replace(GL.re, function (m, pre, k, pl, off) {
+    var key = (lang || 'en') + ':' + k; if (GL.seen[key]) return m; GL.seen[key] = 1;
+    if (text.charAt(off + m.length) === ' ' && text.charAt(off + m.length + 1) === '(') return m;
+    var f = k === 'IR' ? glForm('IR', text + ' ' + GL.ctx) : KB.gloss[k]; if (pl) f += 's';
+    return pre + k + pl + ' (' + f + ')';
+  });
+}
+function glLabel(lbl) { if (!KB.gloss) return ''; glInit(); var seen = {}, out = []; lbl.replace(GL.re, function (m, pre, k) { if (seen[k]) return m; seen[k] = 1; out.push(k === 'IR' ? glForm('IR', lbl) : KB.gloss[k]); return m; }); return out.join(' · '); }
 function urSplit(u) { return String(u || '').split('۔').map(function (x) { return x.trim(); }).filter(Boolean); }
-function sayHtml(t) { var en = t.say !== undefined ? t.say : (KB.say && KB.say[t.id]), u = t.ur ? urSplit(t.ur)[0] : ''; if (!en && !u) return ''; return '<div class="say"><span>SAY FIRST</span>' + (en ? '<div class="sen">' + esc(fill(en)) + '</div>' : '') + (u ? '<div class="sur">' + esc(u) + '۔</div>' : '') + '</div>'; }
-function urHtml(u, skip) { var p = urSplit(u); if (skip) p = p.slice(1); if (!p.length) return ''; return '<div class="ur"><ul class="urul">' + p.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; }
+function sayHtml(t) { var en = t.say !== undefined ? t.say : (KB.say && KB.say[t.id]), u = t.ur ? urSplit(t.ur)[0] : ''; if (!en && !u) return ''; return '<div class="say"><span>SAY FIRST</span>' + (en ? '<div class="sen">' + esc(gx(fill(en), 'en')) + '</div>' : '') + (u ? '<div class="sur">' + esc(gx(u, 'ur')) + '۔</div>' : '') + '</div>'; }
+function urHtml(u, skip) { var p = urSplit(u); if (skip) p = p.slice(1); if (!p.length) return ''; return '<div class="ur"><ul class="urul">' + p.map(function (x) { return '<li>' + esc(gx(x, 'ur')) + '</li>'; }).join('') + '</ul></div>'; }
 function cvUrFor(t) {
   if (t.cat !== 'CV' || !KB.cvUr) return '';
   var keys = {}; (t.quick.join(' ') + ' ' + t.deep).replace(/\[\[(\w+)\]\]/g, function (m, k) { keys[k] = 1; });
@@ -114,11 +129,11 @@ function score(t, q) {
   return s;
 }
 function topicCard(t, open) {
-  var saved = S.saved.indexOf(t.id) > -1, weak = S.weak.indexOf(t.id) > -1;
-  return '<article class="card hl" data-id="' + t.id + '"><span class="tag">' + esc(t.cat) + '</span><h3 class="qen">' + esc(t.q) + '</h3>' +
-    sayHtml(t) + '<div class="quick"><div class="lbl">ANSWER POINTS · about 30 seconds</div><ul>' + t.quick.map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul></div>' +
+  var saved = S.saved.indexOf(t.id) > -1, weak = S.weak.indexOf(t.id) > -1; glReset(t);
+  return '<article class="card hl" data-id="' + t.id + '"><span class="tag">' + esc(t.cat) + '</span><h3 class="qen">' + esc(gx(t.q, 'en')) + '</h3>' +
+    sayHtml(t) + '<div class="quick"><div class="lbl">ANSWER POINTS · about 30 seconds</div><ul>' + t.quick.map(function (b) { return '<li>' + esc(gx(fill(b), 'en')) + '</li>'; }).join('') + '</ul></div>' +
     urHtml(t.ur, true) + cvUrFor(t) +
-    '<div class="deep' + (open ? ' open' : '') + '"><div class="tag">Deep technical explanation</div><p>' + esc(fill(t.deep)) + '</p></div>' +
+    '<div class="deep' + (open ? ' open' : '') + '"><div class="tag">Deep technical explanation</div><p>' + esc(gx(fill(t.deep), 'en')) + '</p></div>' +
     '<div class="row wrap"><button class="btn sm" data-act="deep">' + (open ? 'Hide' : 'Deep dive') + '</button>' +
     '<button class="btn sm" data-act="speak">🔊 Speak</button>' +
     '<button class="btn sm' + (saved ? ' pri' : '') + '" data-act="save">' + (saved ? '★ Saved' : '☆ Save') + '</button>' +
@@ -325,7 +340,7 @@ function renderCV() {
   $('#cvsave').addEventListener('click', function () { document.querySelectorAll('[data-cv]').forEach(function (e) { S.cv[e.dataset.cv] = e.value; }); sceRead(); S.sysCustom = $('#sysc').value; save(); toast('Saved'); vib(); renderCV(); });
 }
 
-var ICP = window.ICP = { sayHtml: sayHtml, S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, urHtml: urHtml, cvUrFor: cvUrFor, score: score };
+var ICP = window.ICP = { gx: gx, glReset: glReset, glLabel: glLabel, sayHtml: sayHtml, S: function () { return S; }, setS: function (v) { S = v; }, save: save, esc: esc, fill: fill, toast: toast, vib: vib, KB: KB, show: function (t) { show(t); }, $: $, leave: [], tabs: { copilot: renderCopilot, mock: renderMockHome, vault: renderVault, cv: renderCV, saved: renderSaved }, topicCard: topicCard, urHtml: urHtml, cvUrFor: cvUrFor, score: score };
 ICP.TABNAMES = ['live', 'copilot', 'mock', 'vault', 'cv', 'saved'];
 window.addEventListener('load', function () {
   seedCV(); applyLang(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
