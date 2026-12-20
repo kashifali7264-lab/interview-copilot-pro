@@ -153,3 +153,20 @@ body.lang-en .say .sur{display:none}body.lang-ur .say .sen{display:none}
 @media (max-height:520px){.lstat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:20px}.lsrch input,.lsrch .btn{min-height:32px}.lctl .btn{min-height:40px}.lcard{max-height:calc(100vh - var(--hh) - var(--tb) - 138px)}.lcard .say{font-size:14px;line-height:1.25}}
 @media (min-height:521px){.lcard{max-height:max(190px,calc(100vh - 380px))}}
 @media (min-height:521px) and (max-width:340px){.lcard{max-height:max(170px,calc(100vh - 410px))}}
+/* v2.9.0: 3 silent button sections */
+.lwrap{display:flex;flex-direction:column}
+.lwrap>*,.lwrap .lstat,.lwrap .lsrch{order:5}
+.lwrap>.lhead,.lwrap .lstat,.lwrap .lsrch{order:0}
+.lwrap>.lsecwrap{order:1}.lwrap>.lcard{order:2}
+.lsectabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 6px}
+.lsectab{min-height:44px;padding:4px 2px;font-size:14px;font-weight:800}
+.lsectab.on{background:var(--em);color:#04130f;border-color:var(--em)}
+.lgn{margin:6px 0 2px;font-weight:800;color:var(--am);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.lgroups[hidden]{display:none}
+.lgroups .chip{min-height:40px;font-size:14px}
+.lsecwrap{margin:0 0 8px}
+@media (min-height:521px){.lsecwrap.col .lgroups{display:none}.lgroups{max-height:46vh;overflow:auto;-webkit-overflow-scrolling:touch}}
+@media (max-height:520px){.lwrap>.lsecwrap{order:3}.lwrap>.lcard{order:2}.lwrap>.lcard{margin-top:2px}.lsectab{min-height:36px}.lgroups{max-height:none}}
+.lwrap>.lbar{order:0}
+@media (min-height:521px){.lcard{max-height:max(180px,calc(100vh - 440px))}}
+@media (min-height:521px) and (max-width:340px){.lcard{max-height:max(160px,calc(100vh - 462px))}}

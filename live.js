@@ -402,18 +402,27 @@ function qfind(raw) {
   out.sort(function (a, b) { return b.s - a.s; });
   return out.slice(0, 6).map(function (x) { return x.it; });
 }
+function secHtml() {
+  var secs = (KB.sections || []), cur = LS().sec || (secs[0] && secs[0].id), h = '<div class="lsecwrap" id="lsecw"><div class="lsectabs">';
+  secs.forEach(function (x) { h += '<button class="btn lsectab' + (x.id === cur ? ' on' : '') + '" data-sec="' + x.id + '">' + esc(x.name) + '</button>'; });
+  h += '</div>';
+  secs.forEach(function (x) { h += '<div class="lgroups" data-secp="' + x.id + '"' + (x.id === cur ? '' : ' hidden') + '>' + x.groups.map(function (g) { return '<div class="mut lgn">' + esc(g.n) + '</div><div class="chips wrapc">' + g.items.map(function (i) { return '<button class="chip" data-pick="' + i[0] + '">' + esc(i[1]) + '</button>'; }).join('') + '</div>'; }).join('') + '</div>'; });
+  return h + '</div>';
+}
+function showSec(id) { LS(); I.S().live.sec = id; I.save(); var w = $('#lsecw'); if (!w) return; w.classList.remove('col'); [].forEach.call(w.querySelectorAll('[data-sec]'), function (b) { b.classList.toggle('on', b.dataset.sec === id); }); [].forEach.call(w.querySelectorAll('[data-secp]'), function (d) { d.hidden = d.dataset.secp !== id; }); }
+function colSec() { var w = $('#lsecw'); if (w) w.classList.add('col'); }
 function searchNow(v) {
   v = (v || '').trim(); if (v.length < 2) return;
   var r = qfind(v);
   if (!r.length) { setStat('No topic for “' + v + '”. Try another word.', 'skip'); return; }
   if (!(L.card && L.card.search)) L.prev = L.card;
   L.card = { kind: 'match', item: r[0], heard: '', alts: r.slice(1, 6), search: true };
-  renderCard(); setStat('⚡ ' + r[0].q.slice(0, 70), 'ok');
+  renderCard(); colSec(); setStat('⚡ ' + r[0].q.slice(0, 70), 'ok');
 }
-function pick(id) { if (!IDX || !DF) prep(); var it = IDX.filter(function (x) { return x.id === id; })[0]; if (!it) return; L.prev = L.card; L.card = { kind: 'match', item: it, heard: '', alts: [] }; renderCard(); }
+function pick(id) { if (!IDX || !DF) prep(); var it = IDX.filter(function (x) { return x.id === id; })[0]; if (!it) return; L.prev = L.card; L.card = { kind: 'match', item: it, heard: '', alts: [] }; renderCard(); colSec(); }
 function renderCard() {
-  var el = $('#lcard'); if (!el) return; var c = L.card;
-  if (!c) { el.innerHTML = '<div class="idle"><div class="big">🎧</div><b>Waiting for a question…</b><p class="mut">Tap 🎯 when the interviewer asks. The answer stays here until you tap Clear.</p></div>'; return; }
+  var el = $('#lcard'); if (!el) return; var c = L.card; var sw = $('#lsecw'); if (sw) sw.classList.toggle('col', !!c);
+  if (!c) { el.innerHTML = '<div class="idle"><div class="big">🎧</div><b>Tap a button</b><p class="mut">Pick QC, ELV or HR above, or type 2 letters in the search. The answer shows instantly with no mic.</p></div>'; return; }
   var alts = (c.alts || []).map(function (a) { return '<button class="chip" data-pick="' + esc(a.id) + '">' + esc(a.q.length > 46 ? a.q.slice(0, 44) + '…' : a.q) + '</button>'; }).join('');
   if (c.kind === 'none') {
     var cl = (c.alts || [])[0];
@@ -426,9 +435,9 @@ function renderCard() {
   el.innerHTML = (c.heard ? '<div class="heard">Interviewer: “' + esc(c.heard) + '”</div>' : '') +
     '<div class="tpq">' + (c.near ? 'Closest topic: ' : '') + esc(it.q) + '</div>' +
     I.sayHtml(it) +
-    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 4).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
+    '<ul class="tp' + (it.ur ? '' : ' keep') + '">' + it.quick.slice(0, 3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' +
     (it.ur ? I.urHtml(it.ur, true) + (I.cvUrFor ? I.cvUrFor(it) : '') : '') +
-    '<details class="deepd"><summary>More: deep dive</summary>' + (it.quick.length > 4 ? '<ul class="tp sub keep">' + it.quick.slice(4).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(fill(it.deep)) + '</p></details>' +
+    '<details class="deepd"><summary>More: deep dive</summary>' + (it.quick.length > 3 ? '<ul class="tp sub keep">' + it.quick.slice(3).map(function (b) { return '<li>' + esc(fill(b)) + '</li>'; }).join('') + '</ul>' : '') + '<p>' + esc(fill(it.deep)) + '</p></details>' +
     (alts ? '<div class="mut">Other likely topics</div><div class="chips wrapc">' + alts + '</div>' : '');
   el.scrollTop = 0;
 }
@@ -476,7 +485,7 @@ async function hearOne() {
   if (!L.recActive) { L.recStarting = false; startRec(); } else { setStat('Listening… ask or let the interviewer speak', 'heard'); }
   setBtn();
 }
-function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ End Call Mode' : '▶ Start Call Mode'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'CALL MODE' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); }  var h = $('#lhear1'); if (h) { h.textContent = L.capturing ? '■ Listening… tap to stop' : '🎯 Hear ONE question'; h.classList.toggle('red', !!L.capturing); } var cp = $('#lcap'); if (cp) { cp.textContent = L.capturing ? '🎙 hearing ONE question…' : ''; cp.className = 'pill' + (L.capturing ? ' amberp' : ''); cp.hidden = !L.capturing; } }
+function setBtn() { var b = $('#lgo'); if (!b) return; b.textContent = L.listening ? '■ End Call Mode' : '▶ Start Call Mode'; b.classList.toggle('red', L.listening); b.classList.toggle('pri', !L.listening); var s = $('#lstate'); if (s) { s.textContent = L.listening ? 'CALL MODE' : 'IDLE'; s.className = 'pill ' + (L.listening ? 'hit' : ''); }  var h = $('#lhear1'); if (h) { h.textContent = L.capturing ? '■ Listening… tap to stop' : '🎤 Mic (optional)'; h.classList.toggle('red', !!L.capturing); } var cp = $('#lcap'); if (cp) { cp.textContent = L.capturing ? '🎙 hearing ONE question…' : ''; cp.className = 'pill' + (L.capturing ? ' amberp' : ''); cp.hidden = !L.capturing; } }
 
 /* ---------- wake lock ---------- */
 async function wakeOn() {
@@ -514,15 +523,15 @@ function refreshProfile() { var p = $('#lprof'); if (p) { var o = I.S().owner; p
 /* ---------- view ---------- */
 function render() {
   var s = LS(), banner = I.ready ? '<div class="card hl"><b>Call Mode Ready ✓</b> Screen is pinned awake. Tap 🎯 for each question.</div>' : '';
-  $('#view').innerHTML =
+  $('#view').innerHTML = '<div class="lwrap">' +
     '<div class="row wrap lhead"><span class="pill" id="lstate">IDLE</span><span class="pill" id="lrec">mic off</span><span class="pill" id="lcap"></span></div>' +
     '<div class="lbar">' +
     '<div id="lstat" class="lstat" role="status" aria-live="polite">' + (LS().preOk && Date.now() - (LS().preAt || 0) < 43200000 ? 'Ready ✔ Tap 🎯 as the question starts.' : '⚠ Run ✅ Pre-check (below) before the call.') + '</div>' +
     '<div class="lsrch"><input id="lq" type="search" inputmode="search" placeholder="⚡ Instant search: type 2 letters (eo, ir, ncr, wir, sal…)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Instant search"><button class="btn" id="lqx" hidden>✕</button></div>' +
-    '<div class="lctl"><button class="btn pri" id="lgo">▶ Start Call Mode</button><button class="btn am" id="lhear1">🎯 Hear ONE question</button><button class="btn" id="lclr">Next / Clear</button></div>' +
+    '<div class="lctl"><button class="btn pri" id="lgo">▶ Start Call Mode</button><button class="btn" id="lhear1">🎤 Mic (optional)</button><button class="btn" id="lclr">Next / Clear</button></div>' +
     '</div>' +
+    secHtml() +
     '<div id="lcard" class="lcard"></div>' +
-    '<div class="lchips"><div class="mut">HR &amp; negotiation</div><div class="chips wrapc">' + [['cv-pitch', 'About me'], ['hr-sal-current', 'Salary now'], ['hr-sal-expected', 'Expected salary'], ['hr-negotiate', 'Negotiate'], ['cv-why-leave', 'Why leave'], ['hr-notice', 'Notice / Iqama'], ['hr-relocate', 'Relocate'], ['hr-licence', 'Licence'], ['cv-strength-weak', 'Strength / weakness'], ['hr-pressure', 'Pressure'], ['hr-conflict', 'Conflict'], ['hr-5yrs', '5 years'], ['hr-hire-you', 'Why hire you'], ['hr-questions-for-us', 'Ask them'], ['star-ncr', 'STAR NCR'], ['star-pushback', 'STAR pushback'], ['star-fault', 'STAR fault'], ['cv-gap', 'Gap']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><div class="mut">Technical &amp; QA/QC</div><div class="chips wrapc">' + [['eol', 'EOL'], ['ir-test', 'IR test'], ['conv-vs-addr', 'Conv vs Addr'], ['slc-nac-idc', 'Class A/B'], ['loop-check', 'Loop check'], ['itp-points', 'ITP points'], ['ncr-capa', 'NCR'], ['sub-wir', 'WIR'], ['mar-mir', 'MAR / MIR'], ['off-ir-fir', 'RFA / IR / FIR'], ['off-incr', 'INCR'], ['c4-fiber', 'Fibre'], ['c4-cat6', 'Cat6A'], ['c4-poe-net', 'PoE / VLAN'], ['c4-perimeter', 'Access'], ['c4-pava-sti', 'PA / STI'], ['c4-hcis', 'HCIS'], ['c4-fire-sca', 'Civil Defense'], ['site-containment-fill', 'Tray fill'], ['site-bonding', 'Earthing'], ['site-wah', 'Height'], ['sub-handover', 'Dossier']].map(function (x) { return '<button class="chip" data-pick="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     banner +
     '<div class="mut small lhint"><b>Call Mode</b> keeps the screen awake with the mic OFF. <b>🎯</b> opens the mic for ONE question, then closes it so the call audio is never held.</div>' +
     '<div class="mut small" id="lhear"></div><div class="mut small amber" id="lnote"></div>' +
@@ -543,7 +552,7 @@ function render() {
     '<label class="mut" for="llang">Interviewer accent</label><select id="llang"><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-IN">English (India / Pakistan)</option><option value="en-AU">English (Australia)</option></select>' +
     '<label class="mut" for="lun">When voice filter cannot tell who spoke</label><select id="lun"><option value="accept">Accept if it sounds like a question</option><option value="ignore">Ignore (safer, may miss questions)</option></select>' +
     '<label class="row mt10"><input type="checkbox" id="lwk"> <span>Keep screen awake automatically</span></label>' +
-    '<p class="mut small">Silent mode: this app never plays audio during calls. Analysis filters: 300 to 3400 Hz voice band; echo cancellation, noise suppression and auto-gain are off. Speech-to-text uses Chrome&#39;s Web Speech engine, which sends audio to Google. Single phone: keep the call on SPEAKERPHONE so this phone&#39;s mic can hear the interviewer. The mic opens only when you tap 🎯 and closes after one question. If your call app pauses its own audio while the mic is open, use the typed box or topic chips instead. Echo cancellation and noise suppression are OFF on purpose, so they cannot cancel the interviewer&#39;s voice or switch the phone into call-audio mode.</p></details>';
+    '<p class="mut small">Silent mode: this app never plays audio during calls. Analysis filters: 300 to 3400 Hz voice band; echo cancellation, noise suppression and auto-gain are off. Speech-to-text uses Chrome&#39;s Web Speech engine, which sends audio to Google. Single phone: keep the call on SPEAKERPHONE so this phone&#39;s mic can hear the interviewer. The mic opens only when you tap 🎯 and closes after one question. If your call app pauses its own audio while the mic is open, use the typed box or topic chips instead. Echo cancellation and noise suppression are OFF on purpose, so they cannot cancel the interviewer&#39;s voice or switch the phone into call-audio mode.</p></details></div>';
   var gS = $('#lgateS'), sS = $('#lsens'), fS = $('#lfs');
   gS.value = s.gate; sS.value = s.sens; fS.value = s.fs; $('#llang').value = s.lang; $('#lmode').value = s.mode || 'auto'; $('#lun').value = s.unsure; $('#lwk').checked = !!s.wake;
   function upd() { $('#lgv').textContent = LS().gate; $('#lsv').textContent = LS().sens; $('#lfv').textContent = LS().fs; $('#lgate').style.left = (LS().gate + 80) / 80 * 100 + '%'; $('#lcard').style.setProperty('--lfs', LS().fs + 'px'); }
@@ -559,7 +568,7 @@ function render() {
   $('#lwake').addEventListener('click', function () { var on = !L.wl; setv('wake', on); $('#lwk').checked = on; if (on) wakeOn(); else wakeOff(); });
   $('#lmango').addEventListener('click', function () { var v = $('#lman').value.trim(); if (v) { ask(v, 'manual'); $('#lman').value = ''; } });
   $('#lman').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lmango').click(); });
-  $('#view').addEventListener('click', function (e) { var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); var a = e.target.closest('[data-ans]'); if (a && L.log[+a.dataset.ans]) ask(L.log[+a.dataset.ans].text, 'manual override'); });
+  $('#view').addEventListener('click', function (e) { var sb = e.target.closest('[data-sec]'); if (sb) showSec(sb.dataset.sec); var b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick); var a = e.target.closest('[data-ans]'); if (a && L.log[+a.dataset.ans]) ask(L.log[+a.dataset.ans].text, 'manual override'); });
   $('#lhear1').addEventListener('click', hearOne);
   $('#lq').addEventListener('input', function () { $('#lqx').hidden = !this.value; searchNow(this.value); });
   $('#lq').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
