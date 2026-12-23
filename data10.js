@@ -189,8 +189,27 @@ T("hr-sal-package", "CV", "current salary and benefits package salary now 8500 s
  ["Salary: 8,500 SAR per month, allowances included.",
   "Accommodation is provided by the company.",
   "Transportation is provided by the company."],
- "Exact wording as you gave it on 2026-12-23. Note: the older card Salary now (v2.9.0) says 8,000 basic plus 1,000 allowances (9,000 cash), with company vehicle and medical insurance. Use only the version that is true; the two cards currently differ.",
+ "Exact wording as you confirmed on 2026-12-23: 8,500 SAR per month including allowances, plus company accommodation and transportation. The older Salary now card now matches.",
  "میری موجودہ تنخواہ الاؤنس سمیت ماہانہ 8,500 ریال ہے، اس کے ساتھ کمپنی کی طرف سے رہائش اور ٹرانسپورٹ بھی ملتی ہے۔");
+
+
+/* ---------------- Salary consistency (Kashi confirmed 2026-12-23: 8,500 SAR incl. allowances + accommodation + transportation) ---------------- */
+function G(id) { return K.topics.filter(function (x) { return x.id === id; })[0]; }
+var SAL = "My current salary is 8,500 SAR per month including allowances, plus company-provided accommodation and transportation.";
+var cs = G("hr-sal-current");
+if (cs) {
+  K.say["hr-sal-current"] = SAL;
+  cs.quick = ["Salary: 8,500 SAR per month, allowances included.", "Accommodation is provided by the company.", "Transportation is provided by the company."];
+  cs.deep = "Say the figure once, calmly: 8,500 SAR per month including allowances, plus company accommodation and transportation. Keep it exact and never round it up. Then redirect: ask what the budgeted range for this role is.";
+  cs.ur = "میری موجودہ تنخواہ الاؤنس سمیت ماہانہ 8,500 ریال ہے، اس کے ساتھ کمپنی کی طرف سے رہائش اور ٹرانسپورٹ بھی ملتی ہے۔ میں آفر کو صرف تنخواہ نہیں بلکہ مکمل پیکیج کے لحاظ سے دیکھتا ہوں۔ آپ کے اس کردار کی بجٹ رینج کیا ہے؟";
+}
+var ce = G("hr-sal-expected");
+if (ce) {
+  ce.quick = ["[[sal]]", "My current salary is 8,500 SAR including allowances, plus accommodation and transportation, so I value the package as a whole and can discuss the split.", "I'd like to hear the budget for this role first, and I'm confident we can agree if the scope and growth are right."];
+  ce.deep = "Do not name a lower figure than you want. Anchor on the total package: your current 8,500 SAR including allowances plus accommodation and transportation has real value, so a fair offer must beat that total. Let them give the range first; if pushed, give a range whose bottom is above your current total value. Ask for the offer in writing.";
+  ce.ur = "میں ایسا مکمل پیکیج چاہتا ہوں جو میرے موجودہ پیکیج سے واضح طور پر بہتر ہو، اور ڈھانچے پر لچک رکھتا ہوں۔ میری موجودہ تنخواہ الاؤنس سمیت 8,500 ریال ہے، اس کے ساتھ رہائش اور ٹرانسپورٹ بھی ہے، اس لیے میں پورے پیکیج کو دیکھتا ہوں۔ میں پہلے اس کردار کی بجٹ رینج سننا چاہوں گا۔";
+}
+K.cvOldAll = K.cvOldAll || {};
 
 /* ---------------- Buttons ---------------- */
 var secs = K.sections || [];
