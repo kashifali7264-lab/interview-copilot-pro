@@ -170,8 +170,8 @@ T("hr-proj-current", "CV", "last current project red sea steel role job descript
  "I'm currently a QC Inspector (Low Current) at Red Sea Steel Industries, since January 2024.",
  ["[[ex1]]",
   "[[ex4]]",
-  "Dates: January 2024 to present, with Red Sea Steel Industries."],
- "Role, employer and dates come straight from your CV: QC Inspector (Low Current), Red Sea Steel Industries, Jan 2024 to present. Duties are your own CV fields ex1 and ex4 (CV tab). Your CV names no separate end client for this role, so say Red Sea Steel Industries and only add a client if you fill it in on the CV tab.",
+  "Employer and client: Red Sea Steel Industries. Dates: January 2024 to present."],
+ "Role, employer and dates come straight from your CV: QC Inspector (Low Current), Red Sea Steel Industries, Jan 2024 to present. Duties are your own CV fields ex1 and ex4 (CV tab). Confirmed by you 2026-12-23: Red Sea Steel Industries is both employer and client.",
  "میں جنوری 2024 سے ریڈ سی اسٹیل انڈسٹریز میں کیو سی انسپکٹر (لو کرنٹ) ہوں۔ میری ذمہ داریاں سی وی میں درج فائر الارم پری کمیشننگ، آئی آر اور لوپ چیک، سی اینڈ ای ٹیسٹنگ، اور ڈبلیو آئی آر، ایم اے آر، ایم آئی آر اور این سی آر کی پابندی ہیں۔");
 
 T("hr-proj-previous", "CV", "previous project before red sea steel mopco mobco kaust hotel junior site engineer elv responsibilities",
