@@ -402,7 +402,7 @@ function qfind(raw) {
   out.sort(function (a, b) { return b.s - a.s; });
   return out.slice(0, 6).map(function (x) { return x.it; });
 }
-var FFS = { qc: 'Quality Control', elv: 'Extra-Low Voltage', hr: 'Human Resources' };
+var FFS = { qc: 'Quality Control', elv: 'Extra-Low Voltage', hr: 'Human Resources', c4: 'Telecom & ELV QC Inspector' };
 function secHtml() {
   var secs = (KB.sections || []), cur = LS().sec || (secs[0] && secs[0].id), h = '<div class="lsecwrap" id="lsecw"><div class="lsectabs">';
   secs.forEach(function (x) { h += '<button class="btn lsectab' + (x.id === cur ? ' on' : '') + '" data-sec="' + x.id + '">' + esc(x.name) + (FFS[x.id] ? '<small class="ff">' + FFS[x.id] + '</small>' : '') + '</button>'; });
